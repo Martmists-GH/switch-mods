@@ -22,9 +22,10 @@ static bool expMultiplierInvert = false;
 static bool alwaysMaxEnergy = false;
 static bool movesAlwaysActive = false;
 
-static PokemonData s_dataForEncounter = {};
-
 extern "C" {
+    PokemonData s_dataForEncounter = {};
+
+
     void hook_setIsMustCapture(bool value) {
         isMustCapture = value;
     }

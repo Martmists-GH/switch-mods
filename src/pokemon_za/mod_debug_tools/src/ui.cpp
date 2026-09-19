@@ -44,7 +44,7 @@ namespace ik::ItemId {
     extern char* names[2635];
 }
 
-extern PokemonData s_dataForEncounter;
+// extern PokemonData s_dataForEncounter;
 
 static const char* SEX_LIST[3] = {
     "Male",

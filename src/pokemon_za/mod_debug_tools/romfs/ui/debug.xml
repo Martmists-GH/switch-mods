@@ -15,7 +15,9 @@
     <Text content="Press ZL+R to toggle all menus. Hold Y to move or resize." />
     <Text content="Early access on patreon.com/martmists" />
 
-    <Button label="Reload" onclick="reload" />
+    {# FIXME: Reloading seems to cause XML parse errors? #}
+    {# Potentially caused by filesystem cache remembering the old file size #}
+    {# <Button label="Reload" onclick="reload" /> #}
 
     <Spacing/>
 
@@ -104,24 +106,24 @@
     </CollapsingHeader>
 
     <CollapsingHeader label="Bag">
-      {% if GAME_VERSION == '2.0.0' or  GAME_VERSION == '2.0.1' or  GAME_VERSION == '2.0.2' %}
+      {% if GAME_VERSION in ["2.0.0", "2.0.1", "2.0.2"] %}
         <InputInt label="Item ID" key="bag_item_id" min="1" default="1" max="2684" />
       {% else %}
         <InputInt label="Item ID" key="bag_item_id" min="1" default="1" max="2634" />
       {% endif %}
       <Row>
-        <Text contentscript="API:getInternalItemName(context.bag_item_id or 1)" />
-        <Text contentscript="API:getItemName(context.bag_item_id or 1)" />
+        <Text contentscript="API:getInternalItemName(context.bag_item_id or 1)" weight="1" />
+        <Text contentscript="API:getItemName(context.bag_item_id or 1)" weight="1" />
       </Row>
       <Row>
-        <Button label="Add 1"   onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1,   1)" />
-        <Button label="Add 10"  onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1,  10)" />
-        <Button label="Add 100" onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1, 100)" />
+        <Button label="Add 1"   onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1,   1)" weight="1" />
+        <Button label="Add 10"  onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1,  10)" weight="1" />
+        <Button label="Add 100" onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1, 100)" weight="1" />
       </Row>
       <Row>
-        <Button label="Remove 1"   onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1,   -1)" />
-        <Button label="Remove 10"  onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1,  -10)" />
-        <Button label="Remove 100" onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1, -100)" />
+        <Button label="Remove 1"   onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1,   -1)" weight="1" />
+        <Button label="Remove 10"  onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1,  -10)" weight="1" />
+        <Button label="Remove 100" onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1, -100)" weight="1" />
       </Row>
     </CollapsingHeader>
 
@@ -129,7 +131,7 @@
       <Button label="Reset" onclick="ffi._ZN2ik24EventSystemCallFunctions17ReleaseFixWeatherEv()" />
       {% for weather in ["Sunny", "Cloudy", "Rain", "Storm", "Snow", "Snowstorm", "Diamonddust", "Sandstorm", "Mist"] %}
         {% if loop.index % 3 == 0 %}<Row>{% endif %}
-        <Button label="{{ weather }}" onclick="ffi.hook_setWeather('{{ lower(weather) }}')" />
+        <Button label="{{ weather }}" onclick="ffi.hook_setWeather('{{ lower(weather) }}')" weight="1" />
         {% if loop.index % 3 == 2 %}</Row>{% endif %}
       {% endfor %}
     </CollapsingHeader>
