@@ -18,8 +18,11 @@ class Logger {
 
 public:
     static void log(const std::string &fmt, ...);
+    static void debug(const std::string &fmt, ...);
     static void log(const char *fmt, ...);
+    static void debug(const char *fmt, ...);
     static void log(const char *fmt, va_list args);
+    static void debug(const char *fmt, va_list args);
 
     static void addListener(const LogCallback &callback);
 

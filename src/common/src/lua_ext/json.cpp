@@ -2,16 +2,36 @@
 
 #include "logger/logger.h"
 
+static int lua_json_copyto(lua_State* L) {
+    auto source = check_json(L, 1);
+    auto dest = check_json(L, 2);
+
+    for (const auto& [k, v] : source->items()) {
+        (*dest)[k] = v;
+    }
+
+    return 0;
+}
 
 static int lua_json_index(lua_State* L) {
     auto j = check_json(L, 1);
 
     if (j->is_object()) {
         if (lua_type(L, 2) == LUA_TSTRING) {
-            const char* key = lua_tostring(L, 2);
+            const std::string_view key = lua_tostring(L, 2);
+
             if (j->contains(key)) {
                 push_json_value(L, (*j)[key]);
                 return 1;
+            } else {
+                if (key == "copyto") {
+                    lua_pushcfunction(L, lua_json_copyto);
+                    return 1;
+                } else if (key == "getjson") {
+                    (*j)[key] = nlohmann::json::object();
+                    push_json_value(L, (*j)[key]);
+                    return 1;
+                }
             }
         }
     } else if (j->is_array()) {

@@ -13,13 +13,19 @@ namespace ik {
             void* unk3;
             void* unk4;
             gfl::IntrusivePtr<ik::BasePokemonParam>(*GetMemberPtr)(UnitParty* ptr, int index);
-            void* unk5[9];
+            void* unk5;
+            uint32_t(*GetMemberCount)(UnitParty* ptr);
+            void* unk6[7];
         };
 
         struct fields {};
 
         gfl::IntrusivePtr<ik::BasePokemonParam> GetMemberPtr(int idx) {
             return impl()->vtable->GetMemberPtr(this, idx);
+        }
+
+        uint32_t GetMemberCount() {
+            return impl()->vtable->GetMemberCount(this);
         }
     };
 }

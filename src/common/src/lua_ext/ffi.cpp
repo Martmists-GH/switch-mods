@@ -88,6 +88,24 @@ static int ffi_readptr(lua_State* L) {
     return luaL_error(L, "ffi.readptr: expected lightuserdata or integer");
 }
 
+static int ffi_invoke(lua_State* L);
+
+static int ffi_asfunction(lua_State* L) {
+    if (lua_islightuserdata(L, 1)) {
+        lua_pushcclosure(L, ffi_invoke, 1);
+        return 1;
+    }
+
+    if (lua_isinteger(L, 1)) {
+        auto raw = reinterpret_cast<void*>(lua_tointeger(L, 1));
+        lua_pushlightuserdata(L, raw);
+        lua_pushcclosure(L, ffi_invoke, 1);
+        return 1;
+    }
+
+    return luaL_error(L, "ffi.asfunction: expected lightuserdata or integer");
+}
+
 static luaL_Reg ffi_funcs[] = {
     {"int", ffi_int},
     {"float", ffi_float},
@@ -95,6 +113,7 @@ static luaL_Reg ffi_funcs[] = {
     {"json", ffi_json},
     {"getptr", ffi_getptr},
     {"readptr", ffi_readptr},
+    {"asfunction", ffi_asfunction},
     {nullptr},
 };
 

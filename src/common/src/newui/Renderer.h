@@ -130,6 +130,7 @@ namespace newui {
 
     class Renderer {
         std::string uiTemplate = "<Text content=\"<% ERROR: Renderer not initialized. %>\" />";
+        std::string path;
         nlohmann::json context = {};
         inja::Environment env = {};
         pugi::xml_document doc = {};
@@ -249,16 +250,16 @@ namespace newui {
             if (luaL_loadstring(L, name.c_str()) == LUA_OK) {
                 if (lua_pcall(L, 0, 0, 0) != LUA_OK) {
                     reportLuaError(L, lua_tostring(L, -1));
-                    lua_pop(L, 2);
+                    lua_pop(L, 1);
                     return false;
                 }
             } else {
                 reportLuaError(L, lua_tostring(L, -1));
-                lua_pop(L, 2);
+                lua_pop(L, 1);
                 return false;
             }
 
-            lua_pop(L, 1);
+            lua_settop(L, 0);
             return true;
         }
 

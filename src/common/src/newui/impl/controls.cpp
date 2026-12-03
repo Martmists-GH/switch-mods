@@ -100,13 +100,13 @@ namespace newui {
             auto current = jsonutil::getBool(context, key, defaultValue);
             auto value = current;
 
-            //ImGui::BeginDisabled(!enabled);
+            ImGui::BeginDisabled(!enabled);
             if (ImGui::Checkbox(label.data(), &value)) {
                 renderer.invokeCallback(onChange, "onchange", context, current, value);
                 jsonutil::assignPath(context, key, value);
                 renderer.markNeedsUpdate();
             }
-            //ImGui::EndDisabled();
+            ImGui::EndDisabled();
         }
     }
 

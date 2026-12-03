@@ -374,7 +374,8 @@ function(create_releases_main module)
         add_custom_target(${module}_zip_${target} DEPENDS ${module}_release_${target})
         add_custom_command(
             TARGET ${module}_zip_${target} POST_BUILD
-            COMMAND mkdir -p ${CMAKE_BINARY_DIR}/zips/
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/zips"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/LICENSE" "${CMAKE_BINARY_DIR}/${module}_releases/${target}/LICENSE"
             COMMAND zip -r "${CMAKE_BINARY_DIR}/zips/${module}_${target}.zip" *
             WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/${module}_releases/${target}/"
         )

@@ -15,3 +15,6 @@ json = _G["json"]
 
 ---@type fun(string, string):string
 GetMessage = _G["GetMessage"]
+
+---@type fun(string):int
+FNV64 = _G["FNV64"]

@@ -208,23 +208,26 @@ namespace jsonutil {
     }
 
     inline ImColor asImColor(std::string_view value, ImColor defaultValue) {
-        float r = 0.0f;
-        float g = 0.0f;
-        float b = 0.0f;
-        float a = 1.0f;
+        int alpha, red, green, blue;
+
         bool matchesRGB = false;
 
-        if (std::sscanf(value.data(), "rgba ( %f , %f , %f , %f )", &r, &g, &b, &a) == 4 ||
-            std::sscanf(value.data(), "RGBA ( %f , %f , %f , %f )", &r, &g, &b, &a) == 4) {
+        if (std::sscanf(value.data(), "rgba ( %d , %d , %d , %d )", &red, &green, &blue, &alpha) == 4 ||
+            std::sscanf(value.data(), "RGBA ( %d , %d , %d , %d )", &red, &green, &blue, &alpha) == 4) {
             matchesRGB = true;
-        } else if (std::sscanf(value.data(), "rgb ( %f , %f , %f )", &r, &g, &b) == 3 ||
-                   std::sscanf(value.data(), "RGB ( %f , %f , %f )", &r, &g, &b) == 3) {
-            a = 1.0f;
+        } else if (std::sscanf(value.data(), "rgb ( %d , %d , %d )", &red, &green, &blue) == 3 ||
+                   std::sscanf(value.data(), "RGB ( %d , %d , %d )", &red, &green, &blue) == 3) {
+            alpha = 255;
             matchesRGB = true;
         }
 
         if (matchesRGB) {
-            return {r, g, b, a};
+            alpha &= 0xFF;
+            red &= 0xFF;
+            green &= 0xFF;
+            blue &= 0xFF;
+
+            return {red, green, blue, alpha};
         }
 
         auto sv = std::string_view(value);
@@ -244,10 +247,8 @@ namespace jsonutil {
 
         if (sv.length() == 6 || sv.length() == 8) {
             char* end;
-            auto num = std::strtol(value.data(), &end, 16);
+            auto num = std::strtol(sv.data(), &end, 16);
             if (end == value.data()) return defaultValue;
-
-            uint8_t alpha, red, green, blue;
 
             if (sv.length() == 6) {
                 red = static_cast<uint8_t>((num >> 16) & 0xFF);

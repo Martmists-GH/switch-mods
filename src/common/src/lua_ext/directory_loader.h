@@ -41,8 +41,13 @@ static inline void executeScriptsInDirectory(lua_State* L, std::string folder) {
             nn::fs::CloseFile(fileHandle);
             strBuf[item->mFileSize] = '\0';
             if (luaL_dostring(L, strBuf) != LUA_OK) {
+                auto msg = lua_tostring(L, -1);
+                if (msg == nullptr) {
+                    msg = "(non-string error)";
+                }
+                luaL_traceback(L, L, msg, 1);
                 Logger::log("An error occurred in %s: %s", item->mName, lua_tostring(L, -1));
-                lua_pop(L, 1);  // Pop error string from stack
+                lua_pop(L, 1);
             }
             delete[] strBuf;
         }

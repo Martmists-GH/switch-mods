@@ -8,9 +8,12 @@
   <!-- Types -->
   <xs:simpleType name="Color">
     <xs:restriction base="xs:string">
+      <!-- #RRGGBB or #AARRGGBB -->
       <xs:pattern value="#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})" />
-      <xs:pattern value="rgb\(\s*(0(\.\d+)?|1(\.0+)?)\s*,\s*(0(\.\d+)?|1(\.0+)?)\s*,\s*(0(\.\d+)?|1(\.0+)?)\s*\)"/>
-      <xs:pattern value="rgba\(\s*(0(\.\d+)?|1(\.0+)?)\s*,\s*(0(\.\d+)?|1(\.0+)?)\s*,\s*(0(\.\d+)?|1(\.0+)?)\s*,\s*(0(\.\d+)?|1(\.0+)?)\s*\)"/>
+      <!-- rgb(0-255, 0-255, 0-255) -->
+      <xs:pattern value="rgb\(\s*(0|[1-9]\d?|1\d{2}|2[0-4]\d|25[0-5])\s*,\s*(0|[1-9]\d?|1\d{2}|2[0-4]\d|25[0-5])\s*,\s*(0|[1-9]\d?|1\d{2}|2[0-4]\d|25[0-5])\s*\)"/>
+      <!-- rgba(0-255, 0-255, 0-255, 0-255) -->
+      <xs:pattern value="rgba\(\s*(0|[1-9]\d?|1\d{2}|2[0-4]\d|25[0-5])\s*,\s*(0|[1-9]\d?|1\d{2}|2[0-4]\d|25[0-5])\s*,\s*(0|[1-9]\d?|1\d{2}|2[0-4]\d|25[0-5])\s*,\s*(0|[1-9]\d?|1\d{2}|2[0-4]\d|25[0-5])\s*\)"/>
     </xs:restriction>
   </xs:simpleType>
 
@@ -253,8 +256,9 @@
 
   <xs:complexType name="SpacerType" />
 
-  <xs:complexType name="CallbackType">
-    <xs:attribute name="onframe" type="ui:Callback" use="required" />
+  <xs:complexType name="CallbackType" mixed="true">
+    <xs:attribute name="onframe" type="ui:Callback" use="optional" />
+    <xs:assert test="(@onframe and normalize-space(.) = '') or (not(@onframe) and normalize-space(.) != '')" />
   </xs:complexType>
 
   <!-- Controls -->
@@ -283,7 +287,7 @@
     </xs:choice>
 
     <xs:attribute name="label" type="xs:string" use="required" />
-    <xs:attribute name="key" type="xs:string" default="" />
+    <xs:attribute name="key" type="xs:string" use="required" />
     <xs:attribute name="preview" type="xs:string" default="" />
     <xs:attribute name="default" type="xs:string" default="" />
     <!--
@@ -567,6 +571,7 @@
           <xs:element name="MainMenuBar" type="ui:MainMenuBarType" />
           <xs:element name="Window" type="ui:WindowType" />
           <xs:element name="Child" type="ui:ChildType" />
+          <xs:element name="Include" type="ui:IncludeType" />
         </xs:choice>
       </xs:extension>
     </xs:complexContent>

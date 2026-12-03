@@ -38,211 +38,30 @@ void hook_setExpMultiplier(int value);
 void hook_setExpMultiplierInvert(bool value);
 void hook_setAlwaysMaxEnergy(bool value);
 void hook_setMovesAlwaysActive(bool value);
+
+void* util_getQuest(const char* type, const char* id) {
+    auto& mgr = ik::QuestManager::s_instance;
+    std::string_view q_type = type;
+    std::string_view q_id = id;
+
+    ik::Quest* questContainer;
+    if (q_type == "side") {
+        questContainer = mgr.m_subQuests;
+    } else if (q_type == "lab") {
+        questContainer = mgr.m_labQuests;
+    } else {
+        questContainer = mgr.m_mainQuests;
+    }
+
+    auto questIter = questContainer->m_items.first;
+    while (questIter != nullptr) {
+        if (q_id == &questIter->value.m_id->m_start) break;
+        questIter = questIter->next;
+    }
+    if (questIter == nullptr) return nullptr;
+    auto& quest = questIter->value;
+    return &quest;
 }
-
-namespace ik::ItemId {
-    extern char* names[2635];
-}
-
-// extern PokemonData s_dataForEncounter;
-
-static const char* SEX_LIST[3] = {
-    "Male",
-    "Female",
-    "Unknown",
-};
-static const char* STAT_KEY[6] = {
-    "msg_ui_status_pokemon_hp_00",
-    "msg_ui_status_pokemon_attack_00",
-    "msg_ui_status_pokemon_defense_00",
-    "msg_ui_status_pokemon_spdefense_00",
-    "msg_ui_status_pokemon_spattack_00",
-    "msg_ui_status_pokemon_speed_00",
-};
-
-template <typename T = ui::Builder>
-void PokemonEditor(PokemonData* data, T& _, bool withExtraSettings) {
-    _.Checkbox("Allow invalid forms", data->allowInvalidForms, [data](bool value) {
-        data->allowInvalidForms = value;
-    });
-    _.TextSeparator("Pokemon");
-    _.Grid([data](Grid &_) {
-        _.columns = 2;
-        auto monsno = _.InputInt([data](InputInt &_) {
-            _.label = "Species ID";
-            _.min = 1;
-            _.value = data->species;
-            _.max = 1010;
-            _.onValueChanged = [data](int value){
-                data->species = value;
-            };
-        });
-        auto formno = _.InputInt([data](InputInt &_) {
-            _.label = "Form ID";
-            _.min = 0;
-            _.value = data->form;
-            _.max = 27;
-            _.onValueChanged = [data](int value){
-                data->form = value;
-            };
-        });
-        _.FunctionElement([data, formno] {
-            if (!data->allowInvalidForms) {
-                if (!pml::personal::PersonalSystem::CheckPokeExist(data->species, data->form)) {
-                    formno->value = 0;
-                    formno->onValueChanged(0);
-                }
-            }
-            if (!pml::personal::PersonalSystem::CheckPokeExist(data->species, data->form)) {
-                ImGui::Text("[Invalid Pokemon]");
-                ImGui::NextColumn();
-                ImGui::Text("[Invalid Form]");
-            } else {
-                auto monsLabel = std::vformat((data->species < 1000) ? "MONSNAME_{:03d}" : "MONSNAME_{:04d}", std::make_format_args(data->species));
-                auto monsPtr = pe::text::lua::Text::GetText("monsname", monsLabel.c_str());
-                if (monsPtr.m_ptr == nullptr) {
-                    ImGui::Text("[Invalid Pokemon]");
-                } else {
-                    ImGui::Text("%s", monsPtr.m_ptr->asString().c_str());
-                }
-                ImGui::NextColumn();
-
-                auto formLabel = std::vformat((data->species < 1000) ? "ZKN_FORM_{:03d}_{:03d}" : "ZKN_FORM_{:04d}_{:03d}", std::make_format_args(data->species, data->form));
-                auto formPtr = pe::text::lua::Text::GetText("zkn_form", formLabel.c_str());
-                if (formPtr.m_ptr == nullptr) {
-                    ImGui::Text("[Invalid Form]");
-                } else {
-                    ImGui::Text("%s", formPtr.m_ptr->asString().c_str());
-                }
-            }
-        });
-    });
-    _.TextSeparator("Stats");
-    _.Grid([data, withExtraSettings](Grid &_) {
-        _.columns = 2;
-        _.ComboSimple([data](ComboSimple &_) {
-            _.label = "Sex";
-            _.items = SEX_LIST;
-            _.items_count = 3;
-            _.selected = data->sex;
-            _.onChange = [data](int index) {
-                data->sex = index;
-            };
-        });
-        _.FunctionElement([data] {
-            static std::string items[25];
-            static bool isInitialized = false;
-            if (!isInitialized) {
-                for (int i = 0; i < 25; i++) {
-                    auto entry = std::format("SEIKAKU_{:03d}", i);
-                    auto naturePtr = pe::text::lua::Text::GetText("seikaku", entry.c_str());
-                    if (naturePtr.m_ptr == nullptr) {
-                        items[i] = "[Invalid Nature]";
-                    } else {
-                        items[i] = naturePtr.m_ptr->asString();
-                    }
-                }
-                isInitialized = true;
-            }
-
-            auto naturePtr = pe::text::lua::Text::GetText("box", "msg_ui_box_seikaku_01");
-            auto natureStr = naturePtr.m_ptr->asString();
-            if (ImGui::BeginCombo(natureStr.c_str(), items[data->nature].c_str(), ImGuiComboFlags_None)) {
-                for (int i = 0; i < 25; i++) {
-                    if (ImGui::Selectable(items[i].c_str(), data->nature == i)) {
-                        data->nature = i;
-                    }
-                }
-                ImGui::EndCombo();
-            }
-        });
-        _.InputInt([data](InputInt &_) {
-            _.label = "Level";
-            _.min = 1;
-            _.value = data->level;
-            _.max = 100;
-            _.onValueChanged = [data](int value) {
-                data->level = value;
-            };
-        });
-        _.InputInt([data](InputInt &_) {
-            _.label = "Ability";
-            _.min = 0;
-            _.max = 2;
-            _.value = data->ability;
-            _.onValueChanged = [data](int value) {
-                data->ability = value;
-            };
-        });
-        if (withExtraSettings) {
-            _.Checkbox("Shiny", data->forceShiny, [data](bool value) {
-                data->forceShiny = value;
-            });
-            _.Checkbox("Alpha", data->forceAlpha, [data](bool value) {
-                data->forceAlpha = value;
-            });
-        }
-    });
-
-    _.TextSeparator("IVs/EVs");
-    _.Grid([data](Grid &_) {
-        _.columns = 3;
-
-        _.FunctionElement([](){});
-        _.Text("IV");
-        _.Text("EV");
-        for (int i = 0; i < 6; i++) {
-            _.FunctionElement([i]() {
-                ImGui::TextFile("status", STAT_KEY[i]);
-            });
-            // _.Text(STAT[i]);
-            _.InputInt([i, data](InputInt &_) {
-                _.min = 0;
-                _.value = data->iv[i];
-                _.max = 31;
-                _.label = "##IV" + std::to_string(i);
-                _.onValueChanged = [i, data](int value) {
-                    data->iv[i] = value;
-                };
-            });
-            _.InputInt([i, data](InputInt &_) {
-                _.min = 0;
-                _.value = data->ev[i];
-                _.max = 252;
-                _.label = "##EV" + std::to_string(i);
-                _.onValueChanged = [i, data](int value) {
-                    data->ev[i] = value;
-                };
-            });
-        }
-    });
-    _.FunctionElement([]() {
-        ImGui::TextFile("status", "msg_ui_status_custom_title_00");
-    });
-    _.Grid([data](Grid &_) {
-        _.columns = 4;
-        for (int i = 0; i < 4; i++) {
-            auto waza = _.InputInt([i, data](InputInt &_) {
-                _.label = "##MOVES" + std::to_string(i);
-                _.min = 0;
-                _.value = data->moves[i];
-                _.max = 920;
-                _.onValueChanged = [i, data](int value) {
-                    data->moves[i] = value;
-                };
-            });
-            _.FunctionElement([waza]() {
-                auto label = std::format("WAZANAME_{:03d}", waza->value);
-                auto ptr = pe::text::lua::Text::GetText("wazaname", label.c_str());
-                if (ptr.m_ptr == nullptr) {
-                    ImGui::Text("[null]");
-                } else {
-                    auto text = ptr.m_ptr->asString();
-                    ImGui::Text("%s", text.c_str());
-                }
-            });
-        }
-    });
 }
 
 static constexpr const char* const OP_TYPES[] = {
@@ -379,6 +198,19 @@ static int lua_GetMessage(lua_State* L) {
     } else {
         lua_pushstring(L, res.get_ref<std::string&>().c_str());
     }
+
+    return 1;
+}
+
+static int lua_FNV64(lua_State* L) {
+    auto text = lua_tostring(L, 1);
+    if (text == nullptr) {
+        Logger::log("FNV64 got null!");
+        text = "";
+    }
+
+    auto hash = gfl::FnvHash64::hash(text);
+    lua_pushinteger(L, hash);
 
     return 1;
 }
@@ -1274,74 +1106,9 @@ void setup_ui() {
     renderer.registerLua([](lua_State* L) {
         lua_pushcfunction(L, lua_GetMessage);
         lua_setglobal(L, "GetMessage");
-    });
 
-    renderer.registerRenderer("PerformanceFPS", [](newui::Renderer& renderer, newui::CachedRenderNode& node, nlohmann::json& context) {
-        static std::map<std::string, nn::TimeSpan> allTicks;
-        static std::map<std::string, std::array<float, 120>> allCounts;
-
-        auto key = std::string(node.get<std::string_view>("key", ""));
-        if (key.empty()) {
-            ImGui::TextUnformatted("<% ERROR: Missing attribute 'key' %>");
-            return;
-        }
-
-        if (!allTicks.contains(key)) {
-            allTicks[key] = nn::os::ConvertToTimeSpan(nn::os::GetSystemTick());
-            allCounts[key] = {0};
-        }
-
-        auto& lastTick = allTicks[key];
-        auto& counts = allCounts[key];
-
-        nn::TimeSpan curTick = nn::os::ConvertToTimeSpan(nn::os::GetSystemTick());
-        float deltaTime = (curTick.nanoseconds - lastTick.nanoseconds) / 1e9f;
-        allTicks[key] = curTick;
-
-        for (size_t i = 0; i < counts.size() - 1; ++i) {
-            counts[i] = counts[i + 1];
-        }
-        counts.back() = deltaTime;
-
-        float sum = 0.0f, minFT = FLT_MAX, maxFT = 0.0f;
-        for (float t : counts) {
-            sum += t;
-            minFT = std::min(minFT, t);
-            maxFT = std::max(maxFT, t);
-        }
-
-        float avgFT = sum / counts.size();
-        float fps = 1.0f / avgFT;
-
-        std::array<float, 120> sorted = counts;
-        std::sort(sorted.begin(), sorted.end());
-        auto pct = [&](float p) {
-            float idx = p * (sorted.size() - 1);
-            size_t i0 = idx;
-            size_t i1 = std::min(i0 + 1, sorted.size() - 1);
-            float t = idx - i0;
-            return std::lerp(sorted[i0], sorted[i1], t);
-        };
-
-        float p50 = pct(0.50f);
-        float p90 = pct(0.90f);
-        float p99 = pct(0.99f);
-
-        const size_t shortWindow = 30;
-        float shortSum = 0.0f;
-        for (size_t i = counts.size() - shortWindow; i < counts.size(); ++i) {
-            shortSum += counts[i];
-        }
-        float shortAvg = shortSum / shortWindow;
-        float shortFPS = 1.0f / shortAvg;
-
-        ImGui::Text("FPS (120-frame avg): %.2f", fps);
-        ImGui::Text("FPS (last 30): %.2f", shortFPS);
-        ImGui::Text("Frame Time:\n avg %.3f ms\n min %.3f\n max %.3f", avgFT * 1000.0f, minFT * 1000.0f, maxFT * 1000.0f);
-        ImGui::Text("Percentiles:\n P50 %.3f ms\n P90 %.3f ms\n P99 %.3f ms", p50 * 1000.0f, p90 * 1000.0f, p99 * 1000.0f);
-
-        ImGui::PlotLines("Frame Times (ms)", counts.data(), counts.size(), 0,
-                         nullptr, 0.0f, 0.2f);
+        lua_pushcfunction(L, lua_FNV64);
+        lua_setglobal(L, "FNV64");
     });
 
     renderer.registerRenderer("PerformanceMemory", [](newui::Renderer& renderer, newui::CachedRenderNode& node, nlohmann::json& context) {
@@ -1370,6 +1137,182 @@ void setup_ui() {
         auto stats = GetGlobalHeapState();
         ImGui::Text("GlobalHeap Wrapper: Allocated %d/%d objects", stats.first, stats.second);
         ImGui::Text("HeapMeta: Using %d/%d heaps", j, HEAPMETA_MAX);
+    });
+
+    renderer.registerRenderer("QuestSelector", [](newui::Renderer& renderer, newui::CachedRenderNode& node, nlohmann::json& context) {
+        auto type = node.get<std::string_view>("type", "main");
+        auto& mgr = ik::QuestManager::s_instance;
+        auto label = jsonutil::getString(context, "quest.label", "Select a quest...").data();
+        auto labelString = gfl::StringView::Create(label);
+        ik::Quest* questContainer;
+        gfl::StringView filenameHolder{};
+
+        if (type == "side") {
+            questContainer = mgr.m_subQuests;
+            filenameHolder = gfl::StringView::Create("questlist_sub");
+        } else if (type == "lab") {
+            questContainer = mgr.m_labQuests;
+            filenameHolder = gfl::StringView::Create("questlist_mj");
+        } else {
+            questContainer = mgr.m_mainQuests;
+            filenameHolder = gfl::StringView::Create("questlist_main");
+        }
+        auto labelValue = pe::text::lua::Text::GetText(&filenameHolder, &labelString);
+
+        if (ImGui::BeginCombo("Quest", labelValue.m_ptr->asString().c_str(), ImGuiComboFlags_HeightSmall)) {
+            std::vector<ik::quest::Quest*> quests;
+            auto iterHead = questContainer->m_items.first;
+            while (iterHead != nullptr) {
+                quests.push_back(&iterHead->value);
+                iterHead = iterHead->next;
+            }
+
+            std::ranges::sort(quests, [&filenameHolder](const ik::quest::Quest* a, const ik::quest::Quest* b) {
+                if (a == nullptr || b == nullptr) return false;
+                auto labelA = gfl::StringView::Create(&a->m_label->m_start);
+                auto labelB = gfl::StringView::Create(&b->m_label->m_start);
+                auto strA = pe::text::lua::Text::GetText(&filenameHolder, &labelA);
+                auto strB = pe::text::lua::Text::GetText(&filenameHolder, &labelB);
+
+                if (strA.m_ptr == nullptr || strB.m_ptr == nullptr) return false;
+                return strA.m_ptr->asString() < strB.m_ptr->asString();
+            });
+
+            for (auto entry : quests) {
+                auto entryLabel = gfl::StringView::Create(&entry->m_label->m_start);
+                auto entryNamePtr = pe::text::lua::Text::GetText(&filenameHolder, &entryLabel);
+
+                if (entryNamePtr.m_ptr != nullptr) {
+                    auto entryName = entryNamePtr.m_ptr->asString();
+                    auto entryNameC = entryName.c_str();
+                    if (ImGui::Selectable(entryNameC, jsonutil::getString(context, "quest.id", "") == &entry->m_id->m_start)) {
+                        jsonutil::assignPath(context, "quest.hash", &entry->m_id->m_start);
+                        jsonutil::assignPath(context, "quest.id", &entry->m_id->m_start);
+                        jsonutil::assignPath(context, "quest.label", &entry->m_label->m_start);
+                        jsonutil::assignPath(context, "quest.client", &entry->m_client->m_start);
+                        jsonutil::assignPath(context, "quest.num", entry->m_questNum);
+                        jsonutil::assignPath(context, "quest.subnum", entry->m_subQuestNum);
+                        jsonutil::assignPath(context, "quest.priority", entry->m_priority);
+                        jsonutil::assignPath(context, "quest.work", &entry->m_work->m_start);
+
+                        renderer.markNeedsUpdate();
+                    }
+                }
+            }
+
+            ImGui::EndCombo();
+        }
+    });
+
+    renderer.registerRenderer("QuestProgress", [](newui::Renderer& renderer, newui::CachedRenderNode& node, nlohmann::json& context) {
+        auto& mgr = ik::QuestManager::s_instance;
+        auto type = node.get<std::string_view>("type", "main");
+        auto id = node.get<std::string_view>("id", "main");
+
+        ik::Quest* questContainer;
+        if (type == "side") {
+            questContainer = mgr.m_subQuests;
+        } else if (type == "lab") {
+            questContainer = mgr.m_labQuests;
+        } else {
+            questContainer = mgr.m_mainQuests;
+        }
+
+        auto questIter = questContainer->m_items.first;
+        while (questIter != nullptr) {
+            if (id == &questIter->value.m_id->m_start) break;
+            questIter = questIter->next;
+        }
+        if (questIter == nullptr) return;
+        auto& quest = questIter->value;
+
+        std::vector<ik::quest::Progress*> parts {};
+        auto iterHead = quest.m_progress.first;
+        while (iterHead != nullptr) {
+            parts.emplace_back(&iterHead->value);
+            iterHead = iterHead->next;
+        }
+        std::ranges::sort(parts, [](ik::quest::Progress* a, ik::quest::Progress* b) {
+            return a->m_id < b->m_id;
+        });
+
+        if (!parts.empty() && ImGui::BeginTabBar("##progress")) {
+            for (auto item : parts) {
+                ImGui::PushID(item);
+                if (ImGui::BeginTabItem(std::format("{}", item->m_id).c_str())) {
+                    ImGui::BeginColumns("##fields", 2);
+                    ImGui::Text("ID"); ImGui::NextColumn();
+                    ImGui::Text("%d", item->m_id); ImGui::NextColumn();
+                    ImGui::Text("ID after completion"); ImGui::NextColumn();
+                    ImGui::Text("%d", item->m_nextId); ImGui::NextColumn();
+                    ImGui::Text("Summary"); ImGui::NextColumn();
+                    ImGui::Text("%s", &item->m_summary->m_start); ImGui::NextColumn();
+                    ImGui::EndColumns();
+
+                    ImGui::BeginColumns("##actions", 3);
+                    if (ImGui::Button("Set active")) {
+                        auto holder = gfl::StringView::Create(&quest.m_work->m_start);
+                        ik::FlagWorkManager::s_instance.SetWorkValue(&holder, item->m_id);
+                        auto& mgr = ik::QuestManager::s_instance;
+                        mgr.SendQuestProgressUpdate(&quest, 1);
+                    }
+                    ImGui::EndColumns();
+
+                    if (item->m_condition.m_groups.size() > 0 && ImGui::CollapsingHeader("Conditions")) {
+                        QuestCondition(&item->m_condition);
+                    }
+
+                    if ((item->m_purpose.m_text != nullptr || item->m_purpose.m_items.size() > 0) && ImGui::CollapsingHeader("Purpose")) {
+                        ImGui::BeginColumns("##purpose_fields", 2);
+                        if (item->m_purpose.m_text != nullptr) {
+                            ImGui::Text("Text"); ImGui::NextColumn();
+                            ImGui::Text("%s", &item->m_purpose.m_text->m_start); ImGui::NextColumn();
+                        }
+                        ImGui::EndColumns();
+                        auto j = 0;
+                        for (auto purpose = item->m_purpose.m_items.m_begin; purpose != item->m_purpose.m_items.m_end; purpose++) {
+                            ImGui::PushID(purpose);
+                            if (ImGui::TreeNodeEx("node", ImGuiTreeNodeFlags_DefaultOpen, "Purpose %d", j)) {
+                                if (purpose->m_map != nullptr && ImGui::TreeNodeEx("map", ImGuiTreeNodeFlags_Leaf, "Map ID: %s", &purpose->m_map->m_start)) ImGui::TreePop();
+                                if (purpose->m_object != nullptr && ImGui::TreeNodeEx("object", ImGuiTreeNodeFlags_Leaf, "Object ID: %s", &purpose->m_object->m_start)) ImGui::TreePop();
+
+                                QuestCondition(&purpose->m_displayCondition);
+                                ImGui::TreePop();
+                            }
+
+                            ImGui::PopID();
+                        }
+                    }
+
+                    ImGui::EndTabItem();
+                }
+                ImGui::PopID();
+            }
+            ImGui::EndTabBar();
+        }
+
+        if (quest.m_rewards.size() > 0) {
+            ImGui::SeparatorText("Rewards");
+            for (auto reward = quest.m_rewards.m_begin; reward != quest.m_rewards.m_end; reward++) {
+                ImGui::PushID(reward);
+                bool open;
+                if (reward->m_type >= 0 && reward->m_type < std::size(REWARD_TYPES)) {
+                    open = ImGui::TreeNodeEx("type", ImGuiTreeNodeFlags_DefaultOpen, "%s", REWARD_TYPES[reward->m_type]);
+                } else {
+                    open = ImGui::TreeNodeEx("type", ImGuiTreeNodeFlags_DefaultOpen, "??? (type: %d)", reward->m_type);
+                }
+
+                if (open) {
+                    if (reward->m_param[0] != nullptr && strlen(&reward->m_param[0]->m_start) > 0 && ImGui::TreeNodeEx("param_0", ImGuiTreeNodeFlags_Leaf, "%s", &reward->m_param[0]->m_start)) ImGui::TreePop();
+                    if (reward->m_param[1] != nullptr && strlen(&reward->m_param[1]->m_start) > 0 && ImGui::TreeNodeEx("param_1", ImGuiTreeNodeFlags_Leaf, "%s", &reward->m_param[1]->m_start)) ImGui::TreePop();
+                    if (reward->m_param[2] != nullptr && strlen(&reward->m_param[2]->m_start) > 0 && ImGui::TreeNodeEx("param_2", ImGuiTreeNodeFlags_Leaf, "%s", &reward->m_param[2]->m_start)) ImGui::TreePop();
+
+                    ImGui::TreePop();
+                }
+
+                ImGui::PopID();
+            }
+        }
     });
 
     renderer.registerCallback<void>("reload", [](nlohmann::json&) {

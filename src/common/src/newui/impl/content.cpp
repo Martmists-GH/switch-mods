@@ -78,53 +78,37 @@ namespace newui {
     }
 
     NEWUI_ELEMENT(Text) {
-        auto content = node.get<std::string_view>("content", "");
+        auto content = node.get<std::string_view>("content", "<% ERROR: Missing attribute 'content' %>");
         auto script = node.get<std::string_view>("contentscript", "");
-        if (content.empty() && script.empty()) {
-            ImGui::TextUnformatted("<% ERROR: Missing attribute 'content' %>");
-            return;
-        }
 
-        if (content.empty()) {
+        if (!script.empty()) {
             auto L = obtainLuaState();
 
-            lua_pushlightuserdata(L, &renderer.root());
-            lua_setglobal(L, "renderer");
-
-            lua_pushjson(L, context);
-            lua_setglobal(L, "context");
-
+            const int baseTop = lua_gettop(L);
             auto expr = "return " + std::string(script);
             if (luaL_loadstring(L, expr.c_str()) == LUA_OK) {
                 if (lua_pcall(L, 0, 1, 0) == LUA_OK) {
                     if (lua_isfunction(L, -1)) {
-                        lua_pushvalue(L, 1);
-
                         if (lua_pcall(L, 0, 1, 0) != LUA_OK) {
-                            ImGui::TextUnformatted(lua_tostring(L, -1));
-                            lua_pop(L, 2);
+                            const char* err = lua_tostring(L, -1);
+                            ImGui::TextUnformatted(err ? err : "<% Lua call error %>");
                         } else {
-                            // Logger::log("Result: %d - %s", lua_type(L, -1), lua_tostring(L, -1));
                             renderLuaValue(L, -1);
-                            lua_pop(L, 2);
                         }
                     } else {
-                        // Logger::log("Result: %d - %s", lua_type(L, -1), lua_tostring(L, -1));
                         renderLuaValue(L, -1);
-                        lua_pop(L, 1);
                     }
                 } else {
-                    // Logger::log("pcall error: %s", lua_tostring(L, -1));
-                    ImGui::TextUnformatted(lua_tostring(L, -1));
-                    lua_pop(L, 1);
+                    const char* err = lua_tostring(L, -1);
+                    ImGui::TextUnformatted(err ? err : "<% Lua eval error %>");
                 }
             } else {
-                // Logger::log("Loadstring error: %s", lua_tostring(L, -1));
-                ImGui::TextUnformatted(lua_tostring(L, -1));
-                lua_pop(L, 1);
+                const char* err = lua_tostring(L, -1);
+                ImGui::TextUnformatted(err ? err : "<% Lua load error %>");
             }
+            lua_settop(L, baseTop);
         } else {
-            ImGui::TextUnformatted(content.data());
+            ImGui::TextUnformatted(content.data(), content.data() + content.size());
         }
     }
 
@@ -147,7 +131,8 @@ namespace newui {
     }
 
     NEWUI_ELEMENT(Callback) {
-        auto onFrame = node.get<std::string_view>("onframe", "");
+        auto content = node.node.text();
+        auto onFrame = node.get<std::string_view>("onframe", content.as_string());  // use content if no onframe attribute
 
         if (onFrame.empty()) {
             ImGui::TextUnformatted("<% ERROR: Missing attribute 'onframe' %>");

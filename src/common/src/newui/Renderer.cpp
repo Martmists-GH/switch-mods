@@ -175,6 +175,7 @@ namespace newui {
     }
 
     void Renderer::init(const char* path) {
+        this->path = path;
         auto fileResult = FileUtil::readFile(path);
         if (fileResult.has_value()) {
             auto& fileData = fileResult.value();
@@ -200,12 +201,15 @@ namespace newui {
     }
 
     void Renderer::markNeedsUpdate() {
+#ifdef HK_DEBUG
+        Logger::log("Marking Renderer[%p, %s] for update!", this, path.c_str());
+#endif
         m_needsUpdate = true;
     }
 
     void Renderer::render(nlohmann::json& ctx) {
+        bool didNeedUpdate = false;
         if (needsUpdate()) {
-            Logger::log("Updating Renderer[%p]!", this);
             auto templated = env.render(uiTemplate, ctx);
 
             auto result = doc.load_string(templated.c_str());
@@ -216,11 +220,15 @@ namespace newui {
                 return;
             }
 
-            cachedRoot = std::move(buildCache(doc.first_child()));
-            m_needsUpdate = false;
+            cachedRoot = buildCache(doc.first_child());
+            didNeedUpdate = true;
         }
 
         render(cachedRoot, ctx);
+
+        if (didNeedUpdate) {
+            m_needsUpdate = false;
+        }
     }
 
     static void rendererFallbackFunc(Renderer&, CachedRenderNode& node, nlohmann::json& ctx) {

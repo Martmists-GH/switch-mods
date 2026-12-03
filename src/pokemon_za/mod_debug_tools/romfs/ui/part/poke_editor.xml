@@ -8,7 +8,9 @@
     <InputInt label="Species ID" key="{{ editor_type }}.species" min="1" default="1" max="1010" weight="1" />
     <InputInt label="Form ID" key="{{ editor_type }}.form" max="27" weight="1" />
   </Row>
-  <Callback onframe="API:validateFormNo(context.{{ editor_type }} or {})" />
+  <Callback>
+    API:validateFormNo(context.{{ editor_type }} or {})
+  </Callback>
   <Row>
     <Text contentscript="API:getMonsName((context.{{ editor_type }} or {}).species or 1)" weight="1" />
     <Text contentscript="API:getFormName((context.{{ editor_type }} or {}).species or 1, (context.{{ editor_type }} or {}).form or 0)" weight="1" />

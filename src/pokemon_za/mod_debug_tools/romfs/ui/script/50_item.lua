@@ -1,9 +1,9 @@
 ---@param id int
 function API:getInternalItemName(id)
     local names = ffi.getptr('_ZN2ik6ItemId5namesE')
-    local offset = 8 * id
+    local arr = struct.string_value:at(names)
+    local s = arr[id].value
 
-    local s = ffi.string(ffi.readptr(names + offset))
     if not s or #s == 0 then
         return ('[INVALID ITEM: %d]'):format(id)
     end

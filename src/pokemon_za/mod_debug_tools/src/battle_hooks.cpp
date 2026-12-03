@@ -25,7 +25,6 @@ static bool movesAlwaysActive = false;
 extern "C" {
     PokemonData s_dataForEncounter = {};
 
-
     void hook_setIsMustCapture(bool value) {
         isMustCapture = value;
     }
@@ -89,6 +88,8 @@ extern "C" {
     static nlohmann::json pokeData;
     nlohmann::json* hook_loadPartyData(int index) {
         auto party = cmn::GameData::GetPlayerParty();
+        if (index >= party.m_ptr->GetMemberCount()) return nullptr;
+
         auto ptr = party.m_ptr->GetMemberPtr(index);
 
         if (ptr.m_ptr != nullptr) {
@@ -96,8 +97,35 @@ extern "C" {
             auto acc = pp->fields.m_accessor;
             acc->StartFastMode();
 
+            auto& a = acc->GetCoreDataBlockA();
+            auto& b = acc->GetCoreDataBlockB();
+
             pokeData = {};
+            pokeData["forceShiny"] = pp->IsRare();
+            pokeData["forceAlpha"] = a.isOybn;
+            pokeData["species"] = a.monsno;
+            pokeData["form"] = a.formno;
+            pokeData["sex"] = (int)a.sex;
+            pokeData["nature"] = a.nature;
             pokeData["level"] = acc->calcData->level;
+            pokeData["iv0"] = (int)b.ivHp;
+            pokeData["iv1"] = (int)b.ivAtk;
+            pokeData["iv2"] = (int)b.ivDef;
+            pokeData["iv3"] = (int)b.ivSpd;
+            pokeData["iv4"] = (int)b.ivSpAtk;
+            pokeData["iv5"] = (int)b.ivSpDef;
+            pokeData["ev0"] = a.ev[0];
+            pokeData["ev1"] = a.ev[1];
+            pokeData["ev2"] = a.ev[2];
+            pokeData["ev3"] = a.ev[3];
+            pokeData["ev4"] = a.ev[4];
+            pokeData["ev5"] = a.ev[5];
+            pokeData["move0"] = b.waza[0];
+            pokeData["move1"] = b.waza[1];
+            pokeData["move2"] = b.waza[2];
+            pokeData["move3"] = b.waza[3];
+
+            pokeData["isBadEgg"] = (bool)acc->coreData->badEgg;
 
             acc->EndFastMode();
         } else {
@@ -109,14 +137,47 @@ extern "C" {
 
     void hook_savePartyData(int index, nlohmann::json* data) {
         auto party = cmn::GameData::GetPlayerParty();
+        if (index >= party.m_ptr->GetMemberCount()) return;
+
         auto ptr = party.m_ptr->GetMemberPtr(index);
 
-        if (ptr.m_ptr != nullptr && !pokeData.is_null()) {
+        if (ptr.m_ptr != nullptr && !data->is_null()) {
             auto pp = ptr.m_ptr->fields.m_pp->castTo<pml::pokepara::CoreParam>();
             auto acc = pp->fields.m_accessor;
             acc->StartFastMode();
+            auto& a = acc->GetCoreDataBlockA();
+            auto& b = acc->GetCoreDataBlockB();
 
-            acc->calcData->level = pokeData["level"];
+            if (data->value("forceShiny", false) != pp->IsRare()) {
+                if (pp->IsRare()) {
+                    a.colorRnd = pml::pokepara::CalcTool::CorrectColorRndForNotRare(a.id, a.colorRnd);
+                } else {
+                    a.colorRnd = pml::pokepara::CalcTool::CorrectColorRndForRare(a.id, a.colorRnd);
+                }
+            }
+            a.isOybn = data->value("isOybn", false);
+            a.monsno = data->value("species", 1);
+            a.formno = data->value("form", 0);
+            a.sex = data->value("sex", 0);
+            a.nature = data->value("nature", 0);
+            a.natureMint = data->value("nature", 0);
+            acc->calcData->level = data->value("level", 1);
+            b.ivHp = data->value("iv0", 0);
+            b.ivAtk = data->value("iv1", 0);
+            b.ivDef = data->value("iv2", 0);
+            b.ivSpd = data->value("iv3", 0);
+            b.ivSpAtk = data->value("iv4", 0);
+            b.ivSpDef = data->value("iv5", 0);
+            a.ev[0] = data->value("ev0", 0);
+            a.ev[1] = data->value("ev1", 0);
+            a.ev[2] = data->value("ev2", 0);
+            a.ev[3] = data->value("ev3", 0);
+            a.ev[4] = data->value("ev4", 0);
+            a.ev[5] = data->value("ev5", 0);
+            b.waza[0] = data->value("move0", 0);
+            b.waza[1] = data->value("move1", 0);
+            b.waza[2] = data->value("move2", 0);
+            b.waza[3] = data->value("move3", 0);
 
             pp->UpdateCalcDatas(true);
             acc->EndFastMode();
@@ -125,6 +186,8 @@ extern "C" {
 
     void hook_fixPartyData(int index) {
         auto party = cmn::GameData::GetPlayerParty();
+        if (index >= party.m_ptr->GetMemberCount()) return;
+
         auto ptr = party.m_ptr->GetMemberPtr(index);
 
         if (ptr.m_ptr != nullptr && !pokeData.is_null()) {
@@ -176,6 +239,11 @@ HkTrampoline<void, pml::battle::Exp::CalcResult*, pml::battle::Exp::CalcParam*> 
 HkTrampoline<void, pml::pokepara::InitialSpec*> ChangeEncounterHook = hk::hook::trampoline([](pml::pokepara::InitialSpec* spec) {
     spec->rareTryCount *= s_dataForEncounter.shinyMultiplier;
     ChangeEncounterHook.orig(spec);
+
+    if (spec->id == -1u) {
+        return;
+    }
+
     if (s_dataForEncounter.forceShiny) {
         spec->colorRnd = pml::pokepara::CalcTool::CorrectColorRndForRare(spec->id, spec->colorRnd);
     }
@@ -211,8 +279,17 @@ HkTrampoline<void, ik::TrainerComponent*, float> MegaEnergySetHook = hk::hook::t
     }
 });
 
-HkTrampoline<void, ik::FieldPokemonParam*, int, int> SetMoveTimeoutHook = hk::hook::trampoline([](ik::FieldPokemonParam* param, int waza, int type) {
-    if (!movesAlwaysActive) {
+HkTrampoline<void, ik::FieldPokemonParam::instance*, int, int> SetMoveTimeoutHook = hk::hook::trampoline([](ik::FieldPokemonParam::instance* param, int waza, int type) {
+    auto isPlayerOwned = false;
+    auto party = cmn::GameData::GetPlayerParty();
+    for (int i = 0; i < 6; i++) {
+        if ((void*)param == party.m_ptr->GetMemberPtr(i).m_ptr) {
+            isPlayerOwned = true;
+            break;
+        }
+    }
+
+    if (!movesAlwaysActive || !isPlayerOwned) {
         SetMoveTimeoutHook.orig(param, waza, type);
     }
 });

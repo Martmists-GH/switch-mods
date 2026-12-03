@@ -3,154 +3,112 @@
       xmlns:custom="https://schema.yourdomain.com/pokemon_za/debug_tools"
       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       xsi:schemaLocation="https://schema.yourdomain.com/ui newui.xsd">
-  <Window label="{{ MODULE_NAME }} - By Martmists" position="50,50" size="400,450" flags="1056">
-    <MenuBar>
-      <Menu label="Windows">
-        <MenuItem label="Performance" key="win_performance" />
-        <MenuItem label="Party Inspector" key="win_party" />
-        <MenuItem label="Quest Inspector" key="win_quest" />
-      </Menu>
-    </MenuBar>
+  {# The default imgui style is added here for reference #}
+  <Style
+    text="#ffffff"
+    textdisabled="#808080"
+    windowbg="#f00f0f0f"
+    childbg="#00000000"
+    popupbg="#f0141414"
+    border="#806e6e80"
+    bordershadow="#00000000"
+    framebg="#8a294a7a"
+    framebghovered="#664296fa"
+    framebgactive="#ab4296fa"
+    titlebg="#0a0a0a"
+    titlebgactive="#294a7a"
+    titlebgcollapsed="#82000000"
+    menubarbg="#242424"
+    scrollbarbg="#87050505"
+    scrollbargrab="#4f4f4f"
+    scrollbargrabhovered="#696969"
+    scrollbargrabactive="#828282"
+    checkmark="#4296fa"
+    slidergrab="#3d85e0"
+    slidergrabactive="#4296fa"
+    button="#664296fa"
+    buttonhovered="#4296fa"
+    buttonactive="#0f87fa"
+    header="#4f4296fa"
+    headerhovered="#cc4296fa"
+    headeractive="#4296fa"
+    separator="#806e6e80"
+    separatorhovered="#c71a66bf"
+    separatoractive="#1a66bf"
+    resizegrip="#334296fa"
+    resizegriphovered="#ab4296fa"
+    resizegripactive="#f24296fa"
+    inputtextcursor="#ffffff"
+    tabhovered="#cc4296fa"
+    tab="#dc2e5994"
+    tabselected="#3369ad"
+    tabselectedoverline="#4296fa"
+    tabdimmed="#f8111a26"
+    tabdimmedselected="#23436c"
+    tabdimmedselectedoverline="#00808080"
+    plotlines="#9c9c9c"
+    plotlineshovered="#ff6e59"
+    plothistogram="#e6b200"
+    plothistogramhovered="#ff9900"
+    tableheaderbg="#303033"
+    tableborderstrong="#4f4f59"
+    tableborderlight="#3b3b40"
+    tablerowbg="#000000"
+    tablerowbgalt="#0fffffff"
+    textlink="#4296fa"
+    textselectedbg="#594296fa"
+    treelines="#806e6e80"
+    dragdroptarget="#e6ffff00"
+    dragdroptargetbg="#000000"
+    unsavedmarker="#ffffff"
+    navcursor="#4296fa"
+    navwindowinghighlight="#b2ffffff"
+    navwindowingdimbg="#33cccccc"
+    modalwindowdimbg="#59cccccc"
 
-    <Text content="Press ZL+R to toggle all menus. Hold Y to move or resize." />
-    <Text content="Early access on patreon.com/martmists" />
-
-    {# FIXME: Reloading seems to cause XML parse errors? #}
-    {# Potentially caused by filesystem cache remembering the old file size #}
-    {# <Button label="Reload" onclick="reload" /> #}
-
-    <Spacing/>
-
-    <CollapsingHeader label="Money">
-      <Row>
-        <Text content="Money" weight="1" />
-        <Text contentscript="API:getMoney()" weight="1" />
-        <Group weight="1">
-          <Button label="+1000" onclick="API:addMoney( 1000)" />
-          <Button label="-1000" onclick="API:addMoney(-1000)" />
-        </Group>
-        <Group weight="1">
-          <Button label="+10000" onclick="API:addMoney( 10000)" />
-          <Button label="-10000" onclick="API:addMoney(-10000)" />
-        </Group>
-        <Group weight="1">
-          <Button label="+100000" onclick="API:addMoney( 100000)" />
-          <Button label="-100000" onclick="API:addMoney(-100000)" />
-        </Group>
-      </Row>
-
-      <Row>
-        <Text content="Medals" weight="1" />
-        <Text contentscript="API:getMedals()" weight="1" />
-        <Group weight="1">
-          <Button label="+100" onclick="API:addMedals( 100)" />
-          <Button label="-100" onclick="API:addMedals(-100)" />
-        </Group>
-        <Group weight="1">
-          <Button label="+1000" onclick="API:addMedals( 1000)" />
-          <Button label="-1000" onclick="API:addMedals(-1000)" />
-        </Group>
-        <Group weight="1" />
-      </Row>
-
-      <Row>
-        <Text content="Tickets" weight="1" />
-        <Text contentscript="API:getTickets()" weight="1" />
-        <Group weight="1">
-          <Button label="+100" onclick="API:addTickets( 100)" />
-          <Button label="-100" onclick="API:addTickets(-100)" />
-        </Group>
-        <Group weight="1">
-          <Button label="+1000" onclick="API:addTickets( 1000)" />
-          <Button label="-1000" onclick="API:addTickets(-1000)" />
-        </Group>
-        <Group weight="1">
-          <Button label="+10000" onclick="API:addTickets( 10000)" />
-          <Button label="-10000" onclick="API:addTickets(-10000)" />
-        </Group>
-      </Row>
-    </CollapsingHeader>
-
-    <CollapsingHeader label="Battle">
-      <Checkbox label="100% Capture Rate" key="alwaysCapture" onchange="ffi.hook_setIsMustCapture(event.after)" />
-      <Checkbox label="Enable EXP Share" key="expShareActive" onchange="ffi.hook_setIsExpShareOn(event.after)" default="true" />
-      <Row>
-        <SliderInt label="EXP Multiplier" key="expMultiplier" max="30" default="1" onchange="ffi.hook_setExpMultiplier(event.after)" />
-        <Checkbox label="Invert (x2 -> x0.5)" key="invertExpGain" onchange="ffi.hook_setExpMultiplierInvert(event.after)" />
-      </Row>
-      <Checkbox label="Always Max Mega Energy" key="alwaysMaxEnergy" onchange="ffi.hook_setAlwaysMaxEnergy(event.after)" />
-      <Checkbox label="Disable move cooldowns" key="alwaysMovesActive" onchange="ffi.hook_setMovesAlwaysActive(event.after)" />
-    </CollapsingHeader>
-
-    <CollapsingHeader label="Encounter Editor">
-      <Checkbox label="100% Shiny Rate" key="encount.forceShiny" />
-      <SliderInt label="Shiny Rate Multiplier" key="encount.shinyRateMultiplier" max="60" default="1" enabled="{{ default(encount.forceShiny, false) == false }}" />
-      <Checkbox label="100% Alpha Rate" key="encount.forceAlpha" />
-      <Checkbox label="Force Change Encounter" key="encount.forceChange" default="false" />
-      <Include source="{{ ROM_MOUNT }}:/ui/part/poke_editor.xml" context='{"editor_type": "encount", "editor_extra_settings": false}' />
-      <Callback onframe="API:saveEncounterData(context.encount)" />
-    </CollapsingHeader>
-
-    <CollapsingHeader label="Party">
-      <InputInt label="Party Index" key="party.selectedIndex" max="5" />
-      <Checkbox label="Enable" key="party.forceChange" />
-      <Callback onframe="API:loadPartyData(context['party'])" />
-      {% if default(party.isBadEgg, false) %}
-      <Row>
-        <Text content="Bad Egg detected!" />
-        <Button label="Fix" onclick="API:fixPartyData(context['party'])" />
-      </Row>
-      {% endif %}
-      <Include source="{{ ROM_MOUNT }}:/ui/part/poke_editor.xml" context='{"editor_type": "party", "editor_extra_settings": true}' />
-      <Callback onframe="API:savePartyData(context['party'])" />
-    </CollapsingHeader>
-
-    <CollapsingHeader label="Bag">
-      {% if GAME_VERSION in ["2.0.0", "2.0.1", "2.0.2"] %}
-        <InputInt label="Item ID" key="bag_item_id" min="1" default="1" max="2684" />
-      {% else %}
-        <InputInt label="Item ID" key="bag_item_id" min="1" default="1" max="2634" />
-      {% endif %}
-      <Row>
-        <Text contentscript="API:getInternalItemName(context.bag_item_id or 1)" weight="1" />
-        <Text contentscript="API:getItemName(context.bag_item_id or 1)" weight="1" />
-      </Row>
-      <Row>
-        <Button label="Add 1"   onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1,   1)" weight="1" />
-        <Button label="Add 10"  onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1,  10)" weight="1" />
-        <Button label="Add 100" onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1, 100)" weight="1" />
-      </Row>
-      <Row>
-        <Button label="Remove 1"   onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1,   -1)" weight="1" />
-        <Button label="Remove 10"  onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1,  -10)" weight="1" />
-        <Button label="Remove 100" onclick="ffi._ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj(context.bag_item_id or 1, -100)" weight="1" />
-      </Row>
-    </CollapsingHeader>
-
-    <CollapsingHeader label="Weather">
-      <Button label="Reset" onclick="ffi._ZN2ik24EventSystemCallFunctions17ReleaseFixWeatherEv()" />
-      {% for weather in ["Sunny", "Cloudy", "Rain", "Storm", "Snow", "Snowstorm", "Diamonddust", "Sandstorm", "Mist"] %}
-        {% if loop.index % 3 == 0 %}<Row>{% endif %}
-        <Button label="{{ weather }}" onclick="ffi.hook_setWeather('{{ lower(weather) }}')" weight="1" />
-        {% if loop.index % 3 == 2 %}</Row>{% endif %}
-      {% endfor %}
-    </CollapsingHeader>
-  </Window>
-
-  <Window label="Performance" open="win_performance" sticky="true" position="800, 50" size="450, 280">
-    <SeparatorText content="FPS" />
-    <custom:PerformanceFPS key="perfWindow" />
-    <SeparatorText content="Memory" />
-    <custom:PerformanceMemory />
-  </Window>
-
-  <Window label="Party Inspector" open="win_party">
-    <InputInt label="Party Index" key="party_details.selectedIndex" max="5" />
-    <Callback onframe="API:loadPartyData(context['party_details'])" />
-    <Text content="WIP" />
-  </Window>
-
-  <Window label="Quest Inspector" open="win_quest">
-    <Text content="WIP" />
-  </Window>
+    alpha="1"
+    disabledalpha="0.6"
+    windowpadding="8, 8"
+    windowrounding="0"
+    windowbordersize="1"
+    windowminsize="32, 32"
+    windowtitlealign="0, 0.5"
+    childrounding="0"
+    childbordersize="1"
+    popuprounding="0"
+    popupbordersize="1"
+    framepadding="4, 3"
+    framerounding="0"
+    framebordersize="0"
+    itemspacing="8, 4"
+    iteminnerspacing="4, 4"
+    indentspacing="21"
+    cellpadding="4, 2"
+    scrollbarsize="14"
+    scrollbarrounding="9"
+    scrollbarpadding="2"
+    grabminsize="12"
+    grabrounding="0"
+    imagebordersize="0"
+    tabrounding="5"
+    tabbordersize="0"
+    tabminwidthbase="1"
+    tabminwidthshrink="80"
+    tabbarbordersize="1"
+    tabbaroverlinesize="1"
+    tableangledheadersangle="{{ 35 * (3.14159 / 180) }}"
+    tableangledheaderstextalign="0.5, 0"
+    treelinessize="1"
+    treelinesrounding="0"
+    buttontextalign="0.5, 0.5"
+    selectabletextalign="0, 0"
+    separatortextbordersize="3"
+    separatortextalign="0, 0.5"
+    separatortextpadding="20, 3"
+  >
+    <Include source="{{ ROM_MOUNT }}:/ui/window/main.xml" />
+    <Include source="{{ ROM_MOUNT }}:/ui/window/performance.xml" />
+    <Include source="{{ ROM_MOUNT }}:/ui/window/party_inspector.xml" />
+    <Include source="{{ ROM_MOUNT }}:/ui/window/quest_inspector.xml" />
+  </Style>
 </Root>

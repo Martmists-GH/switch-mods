@@ -5,14 +5,20 @@
         targetNamespace="https://schema.yourdomain.com/pokemon_za/debug_tools"
         elementFormDefault="qualified"
 >
-  <xs:element name="PerformanceFPS" type="debug:FPSType" />
-  <xs:element name="PerformanceMemory" type="debug:FPSType" />
-
-  <xs:complexType name="FPSType">
-    <xs:attribute name="key" type="xs:string" default="default" />
-  </xs:complexType>
+  <xs:element name="PerformanceMemory" type="debug:MemoryType" />
+  <xs:element name="QuestSelector" type="debug:QuestSelectorType" />
+  <xs:element name="QuestProgress" type="debug:QuestProgressType" />
 
   <xs:complexType name="MemoryType">
     <xs:attribute name="columns" type="xs:int" default="2" />
+  </xs:complexType>
+
+  <xs:complexType name="QuestSelectorType">
+    <xs:attribute name="type" type="xs:string" use="required" />
+  </xs:complexType>
+
+  <xs:complexType name="QuestProgressType">
+    <xs:attribute name="type" type="xs:string" use="required" />
+    <xs:attribute name="id" type="xs:string" use="required" />
   </xs:complexType>
 </xs:schema>
