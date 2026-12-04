@@ -25,7 +25,7 @@ function(create_mod name folder)
         "${HAKKUN_LIB_DIR}/src/hk/hook/Trampoline.cpp"
 
         "${HAKKUN_LIB_DIR}/src/hk/init/mod0.S"
-        "${HAKKUN_LIB_DIR}/src/hk/init/moduleEntry.S"
+        "${HAKKUN_LIB_DIR}/src/hk/init/crt0.S"
 
         "${HAKKUN_LIB_DIR}/src/hk/os/Libcxx.cpp"
         "${HAKKUN_LIB_DIR}/src/hk/os/Thread.cpp"
@@ -282,10 +282,20 @@ function(create_mod_variant module variant title_id game)
         MODULE_NAME_SPACES=${module_spaces}
         MODULE_NAME_LEN=${MODULE_NAME_LEN}
         HK_TITLE_ID=0x${title_id}
+        HK_HOMEBREW_NONE=0
+        HK_HOMEBREW_HBLOADER=1
+        HK_HOMEBREW_TYPE=HK_HOMEBREW_NONE
+        HK_HOOK_TRAMPOLINE_LEVEL=1
         LOGGER_IP="${LOGGER_IP}"
         LOGGER_PORT=${LOGGER_PORT}
         ${PARENT_DEFINES}
     )
+    set(USE_ADVANCED_RESULT 0)
+    if (USE_ADVANCED_RESULT AND NOT CMAKE_BUILD_TYPE STREQUAL Release)
+        target_compile_definitions(${variant} PRIVATE HK_RESULT_ADVANCED=1)
+    else()
+        target_compile_definitions(${variant} PRIVATE HK_RESULT_ADVANCED=0)
+    endif()
 #    add_dependencies(${variant} ${variant}_strings)
 
     string(TOLOWER "0x${title_id}" CONFIG_TITLE_ID)

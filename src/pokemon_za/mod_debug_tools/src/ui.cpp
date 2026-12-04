@@ -190,7 +190,6 @@ static nlohmann::json GetMessage(const char* file, const char* msg) {
 static int lua_GetMessage(lua_State* L) {
     auto file = lua_tostring(L, 1);
     auto msg = lua_tostring(L, 2);
-    lua_pop(L, 2);
 
     auto res = GetMessage(file, msg);
     if (res.is_null()) {
