@@ -25,7 +25,7 @@ function(create_mod name folder)
         "${HAKKUN_LIB_DIR}/src/hk/hook/Trampoline.cpp"
 
         "${HAKKUN_LIB_DIR}/src/hk/init/mod0.S"
-        "${HAKKUN_LIB_DIR}/src/hk/init/moduleEntry.S"
+        "${HAKKUN_LIB_DIR}/src/hk/init/crt0.S"
 
         "${HAKKUN_LIB_DIR}/src/hk/os/Libcxx.cpp"
         "${HAKKUN_LIB_DIR}/src/hk/os/Thread.cpp"
@@ -58,10 +58,13 @@ function(create_mod name folder)
         "${HAKKUN_LIB_DIR}/src/hk/diag/ipclogger.cpp"
         "${HAKKUN_LIB_DIR}/src/hk/init/module.cpp"
     )
+    list(APPEND ALL_DEFINES INJA_NOEXCEPTION JSON_NO_IO PUGIXML_NO_EXCEPTIONS)
+    list(APPEND MODULE_ARGS_SOURCE_SHALLOW "${CMAKE_SOURCE_DIR}/lib/lua")
 
     # Hakkun addons
     if (${MODULE_ARGS_WITH_IMGUI})
         list(APPEND ALL_INCLUDE
+            ${PROJECT_SOURCE_DIR}/lib/inja/single_include
             ${PROJECT_SOURCE_DIR}/lib/imgui
         )
         list(APPEND ALL_SOURCE
@@ -279,10 +282,20 @@ function(create_mod_variant module variant title_id game)
         MODULE_NAME_SPACES=${module_spaces}
         MODULE_NAME_LEN=${MODULE_NAME_LEN}
         HK_TITLE_ID=0x${title_id}
+        HK_HOMEBREW_NONE=0
+        HK_HOMEBREW_HBLOADER=1
+        HK_HOMEBREW_TYPE=HK_HOMEBREW_NONE
+        HK_HOOK_TRAMPOLINE_LEVEL=1
         LOGGER_IP="${LOGGER_IP}"
         LOGGER_PORT=${LOGGER_PORT}
         ${PARENT_DEFINES}
     )
+    set(USE_ADVANCED_RESULT 0)
+    if (USE_ADVANCED_RESULT AND NOT CMAKE_BUILD_TYPE STREQUAL Release)
+        target_compile_definitions(${variant} PRIVATE HK_RESULT_ADVANCED=1)
+    else()
+        target_compile_definitions(${variant} PRIVATE HK_RESULT_ADVANCED=0)
+    endif()
 #    add_dependencies(${variant} ${variant}_strings)
 
     string(TOLOWER "0x${title_id}" CONFIG_TITLE_ID)
@@ -315,6 +328,7 @@ function(create_mod_variant module variant title_id game)
 
         nnsdk
         nlohmann_json
+        pugixml-static
         MbedTLS::mbedtls
 
         -nodefaultlibs
@@ -322,7 +336,7 @@ function(create_mod_variant module variant title_id game)
         -Wno-unused-command-line-argument
 
         -Wl,--no-demangle
-        -Wl,--gc-sections
+#        -Wl,--gc-sections
         "-T${PROJECT_SOURCE_DIR}/lib/hakkun/data/link.aarch64.ld"
         "-T${PROJECT_SOURCE_DIR}/lib/hakkun/data/misc.ld"
         -Wl,--Bdynamic
@@ -370,7 +384,8 @@ function(create_releases_main module)
         add_custom_target(${module}_zip_${target} DEPENDS ${module}_release_${target})
         add_custom_command(
             TARGET ${module}_zip_${target} POST_BUILD
-            COMMAND mkdir -p ${CMAKE_BINARY_DIR}/zips/
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/zips"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/LICENSE" "${CMAKE_BINARY_DIR}/${module}_releases/${target}/LICENSE"
             COMMAND zip -r "${CMAKE_BINARY_DIR}/zips/${module}_${target}.zip" *
             WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/${module}_releases/${target}/"
         )
@@ -432,7 +447,7 @@ function(create_releases module game_name variant title_id)
 
     create_release(atmosphere "atmosphere/contents/${title_id}/")
     create_release(modmanager "mods/${game_name}/${module}/contents/${title_id}/")
-#    create_release(ryujinx "atmosphere/contents/${title_id}/")
+    create_release(ryujinx "atmosphere/contents/${title_id}/")
 #    create_release(yuzu "atmosphere/contents/${title_id}/")
 endfunction()
 

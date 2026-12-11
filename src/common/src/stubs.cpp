@@ -25,6 +25,7 @@ namespace std {
             ::hk::diag::ResultAbort(),
             __FILE__,
             __LINE__,
+            ::hk::diag::SourceLocation::current().column(),
             __format,
             args
         );

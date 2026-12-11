@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Root xmlns="https://schema.yourdomain.com/ui"
+      xmlns:custom="https://schema.yourdomain.com/pokemon_za/debug_tools"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="https://schema.yourdomain.com/ui newui.xsd">
+  <Window label="Performance" open="win_performance" sticky="true" position="800, 50" size="450, 280">
+    <SeparatorText content="FPS" />
+    <Callback>
+      local fps, smallFps, avg, min, max, p50, p90, p99, counts = API:TickFPS()
+
+      IMGUI.Text(("FPS (120-frame avg): %.2f"):format(fps))
+      IMGUI.Text(("FPS ( 30-frame avg): %.2f"):format(smallFps))
+      IMGUI.Text("Frame Time:")
+      IMGUI.Text((" avg %.3f ms"):format(avg * 1000))
+      IMGUI.Text((" min %.3f ms"):format(min * 1000))
+      IMGUI.Text((" max %.3f ms"):format(max * 1000))
+      IMGUI.Text("Percentiles:")
+      IMGUI.Text((" P50 %.3f ms"):format(p50 * 1000))
+      IMGUI.Text((" P90 %.3f ms"):format(p90 * 1000))
+      IMGUI.Text((" P99 %.3f ms"):format(p99 * 1000))
+      IMGUI.PlotLines("Frame Times (ms)", counts, 0.0, 0.2)
+    </Callback>
+
+    <SeparatorText content="Memory" />
+    {# FIXME: vtables and globals are too much to keep track of in lua at the moment, but feel free to PR #}
+    <custom:PerformanceMemory />
+  </Window>
+</Root>

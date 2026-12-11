@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Root xmlns="https://schema.yourdomain.com/ui"
+      xmlns:custom="https://schema.yourdomain.com/pokemon_za/debug_tools"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="https://schema.yourdomain.com/ui newui.xsd">
+  <Window label="Party Inspector" open="win_party">
+    <InputInt label="Party Index" key="party_details.selectedIndex" max="5" />
+    <Callback onframe="API:loadPartyData(context['party_details'])" />
+    <Text content="WIP" />
+  </Window>
+</Root>

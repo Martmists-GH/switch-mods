@@ -16,6 +16,7 @@ do {                                              \
             ::hk::diag::ResultAssertionFailure(), \
             __FILE__,                             \
             __LINE__,                             \
+            ::hk::diag::SourceLocation::current().column(),\
             MSG);                                 \
     }                                             \
 } while (0)
