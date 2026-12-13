@@ -12,9 +12,12 @@
 #include <nn/fs_detail.h>
 #include <util/FileUtil.h>
 #include <util/ThreadUtil.h>
-#include <nn/diag.h>
 #include "game_constants.h"
 #include "hk/os/Thread.h"
+#include "hk/services/sm.h"
+#include "hk/util/Format.h"
+#include "util/FixedBuffer.h"
+#include "util/formatting.h"
 
 #ifdef HK_ADDON_HeapSourceBss
 #include "hk/mem/BssHeap.h"
@@ -36,37 +39,39 @@ static void handleWs(WebsocketClient* ws) {
 HkTrampoline<void> MainInitHook = hk::hook::trampoline([]() -> void {
     Logger::addListener(hk::svc::OutputDebugString);
 
-#ifndef DISABLE_LOGGER
-    if (nn::fs::MountSdCardForDebug("sd")) {
-        MessageUtil::abort(1, "Unable to mount SD card!", "An error occurred mounting the SD card!");
-    }
-
-    if (FileUtil::exists("sd:/mod.log")) {
-        FileUtil::deleteFile("sd:/mod.log");
-    }
-    FileUtil::writeFile("sd:/mod.log", "[Start of logger output]\n");
-
-    static bool disableFileLogger = false;
-    Logger::addListener([](const char *message, size_t len) {
-        if (disableFileLogger) return; // avoid recursion
-
-        nn::fs::FileHandle file{};
-        long size;
-        if (auto res = nn::fs::OpenFile(&file, "sd:/mod.log", nn::fs::OpenMode_Write | nn::fs::OpenMode_Append); res.IsFailure()) {
-            disableFileLogger = true;
-            Logger::log("log open failed: %d", res.GetInnerValueForDebug());
-            disableFileLogger = false;
-            return;
+#if !defined(DISABLE_LOGGER)
+    if (get_host() != NXHost::HARDWARE_OZ) {
+        if (nn::fs::MountSdCardForDebug("sd")) {
+            MessageUtil::abort(1, "Unable to mount SD card!", "An error occurred mounting the SD card!");
         }
-        nn::fs::GetFileSize(&size, file);
 
-        nn::fs::WriteFile(file, size, message, len, nn::fs::WriteOption::CreateOption(0));
-        nn::fs::WriteFile(file, size + len, "\n", 1, nn::fs::WriteOption::CreateOption(nn::fs::WriteOptionFlag_Flush));
-        nn::fs::CloseFile(file);
-    });
+        if (FileUtil::exists("sd:/mod.log")) {
+            FileUtil::deleteFile("sd:/mod.log");
+        }
+        FileUtil::writeFile("sd:/mod.log", "[Start of logger output]\n");
 
-    // Handle ws PINGs
+        static bool disableFileLogger = false;
+        Logger::addListener([](const char *message, size_t len) {
+            if (disableFileLogger) return; // avoid recursion
+
+            nn::fs::FileHandle file{};
+            long size;
+            if (auto res = nn::fs::OpenFile(&file, "sd:/mod.log", nn::fs::OpenMode_Write | nn::fs::OpenMode_Append); res.IsFailure()) {
+                disableFileLogger = true;
+                Logger::log("log open failed: %d", res.GetInnerValueForDebug());
+                disableFileLogger = false;
+                return;
+            }
+            nn::fs::GetFileSize(&size, file);
+
+            nn::fs::WriteFile(file, size, message, len, nn::fs::WriteOption::CreateOption(0));
+            nn::fs::WriteFile(file, size + len, "\n", 1, nn::fs::WriteOption::CreateOption(nn::fs::WriteOptionFlag_Flush));
+            nn::fs::CloseFile(file);
+        });
+    }
+
 #ifdef HK_DEBUG
+    // Handle ws PINGs
     static auto& ws = getLogWs();
     if (ws.open()) {
         Logger::addListener([](const char *message, size_t len) {
@@ -92,8 +97,11 @@ HkTrampoline<void> MainInitHook = hk::hook::trampoline([]() -> void {
 
     Logger::log("Base offset: %#010x", hk::ro::getMainModule()->range().start());
     switch (get_host()) {
-        case HARDWARE:
+        case HARDWARE_NX:
             Logger::log("Detected as Nintendo Switch (console)");
+            break;
+        case HARDWARE_OZ:
+            Logger::log("Detected as Nintendo Switch 2 (console)");
             break;
         case RYUJINX:
             Logger::log("Detected as Ryujinx (emulator)");
@@ -102,7 +110,6 @@ HkTrampoline<void> MainInitHook = hk::hook::trampoline([]() -> void {
             Logger::log("Detected as Yuzu (emulator)");
             break;
     }
-
 #ifdef HK_ADDON_HeapSourceBss
     Logger::log("Hakkun Heap Size: %x", HAKKUN_BSS_HEAP_SIZE);
 #endif
@@ -139,11 +146,11 @@ extern "C" extern void nnMain();
 
 void error_init();
 void mod_init();
-extern "C" void hkMain() {
-    // Do common init/hooks
-    MainInitHook.installAtPtr(&nnMain);
 
+extern "C" void hkMain() {
     error_init();
+
+    HK_ABORT_UNLESS_R(MainInitHook.installAtPtr(&nnMain));
 
 #ifdef ENABLE_FS_LOG
     fsErrorResultLogHook.installAtPtr(&nn::fs::detail::LogResultErrorMessage);

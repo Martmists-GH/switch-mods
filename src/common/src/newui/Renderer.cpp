@@ -60,7 +60,7 @@ namespace newui {
         context["GAME_ID"] = id;
         context["GAME_VERSION"] = get_version();
         switch (get_host()) {
-        case HARDWARE:
+        case HARDWARE_NX:
             context["HOST"] = "SWITCH";
             break;
         case RYUJINX:

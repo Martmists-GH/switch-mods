@@ -9,3 +9,6 @@ _ZN2ik6ItemId5namesE = 0x03d18a30
 
 @game:201,202
 _ZN2ik6ItemId5namesE = 0x03d1da30
+
+@game:202_oz
+_ZN2ik6ItemId5namesE = 0x039c0a88

@@ -11,6 +11,8 @@
 #include <util/ThreadUtil.h>
 #include <nn/diag.h>
 
+#include "util/FixedBuffer.h"
+
 struct frame {
     frame* prev;
     ulong ret_addr;
@@ -209,24 +211,6 @@ static std::string disasm(uint32_t* insnPtr) {
     return std::format(".word {:#010x}", insn);
 }
 
-template <int bufferSize>
-class FixedBuffer : public std::streambuf {
-public:
-    FixedBuffer() : std::streambuf() {
-        std::memset(buffer, 0, sizeof(buffer));
-        setp(buffer, &buffer[bufferSize-1]);         // Remember the -1 to preserve the terminator.
-        setg(buffer, buffer, &buffer[bufferSize-1]); // Technically not necessary for an std::ostream.
-    }
-
-    std::string get() const
-    {
-        return buffer;
-    }
-
-private:
-    char buffer[bufferSize];
-};
-
 #define REPORT_APPEND(format, ...) \
     memset(tmp, 0, sizeof(tmp)); \
     snprintf(tmp, sizeof(tmp), format, ##__VA_ARGS__); \
@@ -252,7 +236,7 @@ static void reportException(nn::os::UserExceptionInfo const* info, const char* f
 
     Logger::log("HANDLING EXCEPTION");
 
-    FixedBuffer<0x2000> exceptionBuffer;
+    util::FixedBuffer<0x2000> exceptionBuffer;
     char tmp[0x2000];
     std::ostream os(&exceptionBuffer);
 
@@ -445,7 +429,7 @@ static void reportException(nn::os::UserExceptionInfo const* info, const char* f
         auto mod = reinterpret_cast<nn::Result&>(resCode).GetModule() | 0x2000;
         auto desc = reinterpret_cast<nn::Result&>(resCode).GetDescription();
 
-        FixedBuffer<32> title;
+        util::FixedBuffer<32> title;
         std::ostream os(&title);
 
         REPORT_APPEND("Error: [%04x-%04x]", mod, desc);
@@ -502,8 +486,8 @@ void handleUserException(nn::os::UserExceptionInfo* info) {
 
 
 void error_init() {
-    AbortHook.installAtPtr(&nn::diag::detail::VAbortImpl);
-
     nn::os::SetUserExceptionHandler(&handleUserException, &exceptionStack, sizeof(exceptionStack), &exceptionStorage);
     nn::os::EnableUserExceptionHandlerOnDebugging(true);
+
+    HK_ABORT_UNLESS_R(AbortHook.installAtPtr(&nn::diag::detail::VAbortImpl));
 }

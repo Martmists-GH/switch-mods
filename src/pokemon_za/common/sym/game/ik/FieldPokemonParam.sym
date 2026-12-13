@@ -18,3 +18,7 @@ _ZN2ik17FieldPokemonParam17SetWazaRecastTimeEii = 0x02d6c2c4
 @game:201,202
 
 _ZN2ik17FieldPokemonParam17SetWazaRecastTimeEii = 0x02d71f94
+
+@game:202_oz
+
+_ZN2ik17FieldPokemonParam17SetWazaRecastTimeEii = 0x023ab66c

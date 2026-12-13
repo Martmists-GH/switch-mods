@@ -14,12 +14,17 @@ function(create_mod name folder)
     list(APPEND ALL_INCLUDE
             "${HAKKUN_LIB_DIR}/core/include"
             "${HAKKUN_LIB_DIR}/include"
+            "${HAKKUN_ADDON_DIR}/Chicken/include"
+            "${HAKKUN_ADDON_DIR}/StealSM/include"
+            "${HAKKUN_LIB_DIR}/include"
             "${CMAKE_CURRENT_SOURCE_DIR}/common/include"
             "${CMAKE_CURRENT_SOURCE_DIR}/${folder}/include"
-            "${PROJECT_SOURCE_DIR}/src/common/include")
+            "${PROJECT_SOURCE_DIR}/src/common/include"
+    )
     list(APPEND ALL_SOURCE
         "${HAKKUN_LIB_DIR}/core/src/hk/diag/ResultName.cpp"
         "${HAKKUN_LIB_DIR}/core/src/hk/diag/diag.cpp"
+        "${HAKKUN_LIB_DIR}/core/src/hk/Result.cpp"
 
         "${HAKKUN_LIB_DIR}/src/hk/hook/MapUtil.cpp"
         "${HAKKUN_LIB_DIR}/src/hk/hook/Trampoline.cpp"
@@ -57,8 +62,15 @@ function(create_mod name folder)
 
         "${HAKKUN_LIB_DIR}/src/hk/diag/ipclogger.cpp"
         "${HAKKUN_LIB_DIR}/src/hk/init/module.cpp"
+
+        "${HAKKUN_LIB_DIR}/src/hk/diag/ipclogger.cpp"
+        "${HAKKUN_LIB_DIR}/src/hk/init/module.cpp"
+
+        "${HAKKUN_ADDON_DIR}/Chicken/src/hk/hook/detail/WriteRoUtil.cpp"
+        "${HAKKUN_ADDON_DIR}/Chicken/src/hk/services/chicken/ro.cpp"
+        "${HAKKUN_ADDON_DIR}/StealSM/src/hk/sm/detail/steal.cpp"
     )
-    list(APPEND ALL_DEFINES INJA_NOEXCEPTION JSON_NO_IO PUGIXML_NO_EXCEPTIONS)
+    list(APPEND ALL_DEFINES INJA_NOEXCEPTION JSON_NO_IO PUGIXML_NO_EXCEPTIONS HK_ADDON_Chicken HK_ADDON_StealSM)
     list(APPEND MODULE_ARGS_SOURCE_SHALLOW "${CMAKE_SOURCE_DIR}/lib/lua")
 
     # Hakkun addons
@@ -80,7 +92,7 @@ function(create_mod name folder)
         list(APPEND ALL_DEFINES IMGUI_ENABLED IMGUI_DISABLE_DEFAULT_ALLOCATORS IMGUI_USER_CONFIG="${CMAKE_SOURCE_DIR}/src/common/src/imgui_backend/nvn_imgui_config.h")
     endif ()
 
-    if (${MODULE_ARGS_WITH_NVN})
+    if (MODULE_ARGS_WITH_NVN)
         list(APPEND ALL_INCLUDE
             "${HAKKUN_ADDON_DIR}/Nvn/include"
             "${HAKKUN_ADDON_DIR}/Nvn/include/hk"
@@ -285,17 +297,12 @@ function(create_mod_variant module variant title_id game)
         HK_HOMEBREW_NONE=0
         HK_HOMEBREW_HBLOADER=1
         HK_HOMEBREW_TYPE=HK_HOMEBREW_NONE
-        HK_HOOK_TRAMPOLINE_LEVEL=1
+        HK_HOOK_TRAMPOLINE_LEVEL=2
+        HK_RESULT_ADVANCED=1
         LOGGER_IP="${LOGGER_IP}"
         LOGGER_PORT=${LOGGER_PORT}
         ${PARENT_DEFINES}
     )
-    set(USE_ADVANCED_RESULT 0)
-    if (USE_ADVANCED_RESULT AND NOT CMAKE_BUILD_TYPE STREQUAL Release)
-        target_compile_definitions(${variant} PRIVATE HK_RESULT_ADVANCED=1)
-    else()
-        target_compile_definitions(${variant} PRIVATE HK_RESULT_ADVANCED=0)
-    endif()
 #    add_dependencies(${variant} ${variant}_strings)
 
     string(TOLOWER "0x${title_id}" CONFIG_TITLE_ID)

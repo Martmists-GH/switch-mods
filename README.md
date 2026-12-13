@@ -1,7 +1,8 @@
 # Martmists's Switch Mods
 ![GitHub License](https://img.shields.io/github/license/Martmists-GH/switch-mods)
 ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/martmists-gh/switch-mods/build.yml)
-![Discord](https://img.shields.io/discord/251734763050631168)
+[![Discord](https://img.shields.io/discord/251734763050631168?label=&logo=discord&logoColor=ffffff&color=7389D8&labelColor=6A7EC2)](https://discord.gg/VWcJq7x9AU)
+![Anti-AI Policy](https://codeberg.org/ethical-foss/ai-free-foss-alternatives/media/branch/main/badges/anti-ai-policy.svg)
 
 This repository holds all the mods I'm currently actively developing. Some of my older mods might not be present due to the switch to hakkun.
 

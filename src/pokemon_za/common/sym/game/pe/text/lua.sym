@@ -20,3 +20,7 @@ _ZN2pe4text3lua4Text7GetTextEPN3gfl10StringViewES5_ = 0x009bbb80
 @game:201,202
 _ZN2pe4text3lua4Text11LoadMsgDataEPN3gfl10StringViewE = 0x0129a60c
 _ZN2pe4text3lua4Text7GetTextEPN3gfl10StringViewES5_ = 0x009bd3e0
+
+@game:202_oz
+_ZN2pe4text3lua4Text11LoadMsgDataEPN3gfl10StringViewE = 0x0123ed4c
+_ZN2pe4text3lua4Text7GetTextEPN3gfl10StringViewES5_ = 0x00d99c04

@@ -295,9 +295,9 @@ HkTrampoline<void, ik::FieldPokemonParam::instance*, int, int> SetMoveTimeoutHoo
 });
 
 void battle_hooks() {
-    CaptureHook.installAtPtr(pun<void*>(&pml::Capture::Judge));
-    ExpCalcHook.installAtPtr(&pml::battle::Exp::CalcExp);
-    ChangeEncounterHook.installAtPtr(pun<void*>(&pml::pokepara::InitialSpec::FixInitSpec));
-    MegaEnergySetHook.installAtPtr(pun<void*>(&ik::TrainerComponent::SetMegaEnergy));
-    SetMoveTimeoutHook.installAtPtr(pun<void*>(&ik::FieldPokemonParam::SetWazaRecastTime));
+    HK_ABORT_UNLESS_R(CaptureHook.installAtPtr(&pml::Capture::Judge));
+    HK_ABORT_UNLESS_R(ExpCalcHook.installAtPtr(&pml::battle::Exp::CalcExp));
+    HK_ABORT_UNLESS_R(ChangeEncounterHook.installAtPtr(&pml::pokepara::InitialSpec::FixInitSpec));
+    HK_ABORT_UNLESS_R(MegaEnergySetHook.installAtPtr(&ik::TrainerComponent::SetMegaEnergy));
+    HK_ABORT_UNLESS_R(SetMoveTimeoutHook.installAtPtr(&ik::FieldPokemonParam::SetWazaRecastTime));
 }

@@ -10,3 +10,6 @@ _ZN3pml8pokepara11InitialSpec11FixInitSpecEv = 0x00656ed0
 
 @game:201,202
 _ZN3pml8pokepara11InitialSpec11FixInitSpecEv = 0x00656f80
+
+@game:202_oz
+_ZN3pml8pokepara11InitialSpec11FixInitSpecEv = 0x008cf1ec

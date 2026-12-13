@@ -13,3 +13,6 @@ _ZN3pml6battle3Exp7CalcExpEPNS1_10CalcResultEPNS1_9CalcParamE = 0x009a3614
 
 @game:201,202
 _ZN3pml6battle3Exp7CalcExpEPNS1_10CalcResultEPNS1_9CalcParamE = 0x009a4e74
+
+@game:202_oz
+_ZN3pml6battle3Exp7CalcExpEPNS1_10CalcResultEPNS1_9CalcParamE = 0x00d33b50

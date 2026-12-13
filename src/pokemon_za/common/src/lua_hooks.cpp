@@ -108,7 +108,7 @@ HkTrampoline<void, hxlua::State*, char*, uint64_t, gfl::StringView*> AfterMainHo
 });
 
 void lua_hooks() {
-    LuaPrintHook.installAtPtr(hxlua::luaB_print);
-    LuaPanicHook.installAtPtr(hxlua::State::OnPanic);
-    AfterMainHook.installAtPtr(pun<void*>(&hxlua::State::Load));
+    HK_ABORT_UNLESS_R(LuaPrintHook.installAtPtr(&hxlua::luaB_print));
+    HK_ABORT_UNLESS_R(LuaPanicHook.installAtPtr(&hxlua::State::OnPanic));
+    HK_ABORT_UNLESS_R(AfterMainHook.installAtPtr(&hxlua::State::Load));
 }

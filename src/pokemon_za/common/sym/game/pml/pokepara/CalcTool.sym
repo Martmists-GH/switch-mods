@@ -13,3 +13,6 @@ _ZN3pml8pokepara8CalcTool22CorrectColorRndForRareEjj = 0x00e5d83c
 
 @game:201,202
 _ZN3pml8pokepara8CalcTool22CorrectColorRndForRareEjj = 0x00e5d21c
+
+@game:202_oz
+_ZN3pml8pokepara8CalcTool22CorrectColorRndForRareEjj = 0x008cfc50

@@ -10,3 +10,6 @@ _ZN2ik5quest5Quest18GetCurrentProgressEv = 0x00296ab4
 
 @game:201,202
 _ZN2ik5quest5Quest18GetCurrentProgressEv = 0x00296ac4
+
+@game:202_oz
+_ZN2ik5quest5Quest18GetCurrentProgressEv = 0x00489e74

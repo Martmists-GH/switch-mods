@@ -21,3 +21,7 @@ _ZN2ik24EventSystemCallFunctions17ReleaseFixWeatherEv = 0x004908f0
 @game:201,202
 _ZN2ik24EventSystemCallFunctions10FixWeatherEPN3gfa12EventContextE = 0x00497c94
 _ZN2ik24EventSystemCallFunctions17ReleaseFixWeatherEv = 0x00490ae0
+
+@game:202_oz
+_ZN2ik24EventSystemCallFunctions10FixWeatherEPN3gfa12EventContextE = 0x00b382bc
+_ZN2ik24EventSystemCallFunctions17ReleaseFixWeatherEv = 0x00b319bc

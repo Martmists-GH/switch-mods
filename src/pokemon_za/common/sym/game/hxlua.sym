@@ -28,3 +28,8 @@ _ZN5hxlua5State7OnPanicEP9lua_State = 0x017f82b4
 _ZN5hxluaL10luaB_printEP9lua_State = 0x017cc8d0
 _ZN5hxlua5State4LoadEPcmPN3gfl10StringViewE = 0x017f89c0
 _ZN5hxlua5State7OnPanicEP9lua_State = 0x017f7c94
+
+@game:202_oz
+_ZN5hxluaL10luaB_printEP9lua_State = 0x012a2fa0
+_ZN5hxlua5State4LoadEPcmPN3gfl10StringViewE = 0x004fb7d8
+_ZN5hxlua5State7OnPanicEP9lua_State = 0x007bea70

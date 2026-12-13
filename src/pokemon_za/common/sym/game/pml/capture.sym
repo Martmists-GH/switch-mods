@@ -10,3 +10,6 @@ _ZN3pml7Capture5JudgeEv = 0x00447210
 
 @game:201,202
 _ZN3pml7Capture5JudgeEv = 0x00447400
+
+@game:202_oz
+_ZN3pml7Capture5JudgeEv = 0x007158d0

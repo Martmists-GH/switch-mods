@@ -87,6 +87,6 @@ HkTrampoline<gfl::fs::Result, gfl::fs::FlatBufferLoader*, void*, long> FlatBuffe
 });
 
 void romfs_hooks() {
-    FlatBufferOpenHook.installAtPtr(pun<void*>(&gfl::fs::FlatBufferLoader::Open));
-    FlatBufferReadHook.installAtPtr(pun<void*>(&gfl::fs::FlatBufferLoader::Read));
+    HK_ABORT_UNLESS_R(FlatBufferOpenHook.installAtPtr(&gfl::fs::FlatBufferLoader::Open));
+    HK_ABORT_UNLESS_R(FlatBufferReadHook.installAtPtr(&gfl::fs::FlatBufferLoader::Read));
 }

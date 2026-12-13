@@ -16,3 +16,7 @@ _ZN3pml8personal14PersonalSystem9GetMinExpEjjj = 0x00ced50c
 @game:201,202
 _ZN3pml8personal14PersonalSystem14CheckPokeExistEjj = 0x002901a4
 _ZN3pml8personal14PersonalSystem9GetMinExpEjjj = 0x00cecb8c
+
+@game:202_oz
+_ZN3pml8personal14PersonalSystem14CheckPokeExistEjj = 0x000520b4
+_ZN3pml8personal14PersonalSystem9GetMinExpEjjj = 0x0034ae08
