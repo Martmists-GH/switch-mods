@@ -1,11 +1,13 @@
+#include <algorithm>
 #include <cmath>
 #include "game_constants.h"
 
 #ifdef IMGUI_ENABLED
 #include "imgui_impl_nvn.hpp"
 
-#include <util/FileUtil.h>
 #include "imgui_hid_mappings.h"
+#include "shaders/imgui_shader_nvn.h"
+#include "shaders/imgui_shader_nvn2.h"
 
 #include "nn/os.h"
 #include "nn/hid.h"
@@ -21,64 +23,19 @@
 #include "fonts/migu_1p.h"
 #endif
 
-#define UBOSIZE 0x1000
-
-typedef float Matrix44f[4][4];
-
-// orthographic matrix used for shader
-static const Matrix44f projMatrix = {
-        {0.001563f, 0.0f,       0.0f,  0.0f},
-        {0.0f,      -0.002778f, 0.0f,  0.0f},
-        {0.0f,      0.0f,       -0.5f, 0.0f},
-        {-1.0f,     1.0f,       0.5f,  1.0f}
-};
+#define CMD_POOL_SIZE 0x20000
+#define CTRL_POOL_SIZE 0x4000
 
 namespace ImguiNvnBackend {
-    // neat tool to cycle through all loaded textures in a texture pool
-    int texIDSelector() {
-        {
+    static ImVec2 sViewportSize(1280, 720);
+    static const nvn::TexturePool *sGameTexturePool = nullptr;
+    static const nvn::SamplerPool *sGameSamplerPool = nullptr;
 
-            static int curId = 256;
-            static int downCounter = 0;
-            static int upCounter = 0;
+    void setViewportSize(const ImVec2 &size) { sViewportSize = size; }
 
-            if (InputUtil::isButtonPress(nn::hid::NpadButton::Left)) {
-                curId--;
-                Logger::log("ID: %d", curId);
-            } else if (InputUtil::isButtonHold(nn::hid::NpadButton::Left)) {
+    void setGameTexturePool(const nvn::TexturePool *pool) { sGameTexturePool = pool; }
 
-                downCounter++;
-                if (downCounter > 30) {
-                    curId--;
-                    Logger::log("ID: %d", curId);
-                }
-            } else {
-                downCounter = 0;
-            }
-
-            if (InputUtil::isButtonPress(nn::hid::NpadButton::Right)) {
-                curId++;
-                Logger::log("ID: %d", curId);
-            } else if (InputUtil::isButtonHold(nn::hid::NpadButton::Right)) {
-
-                upCounter++;
-                if (upCounter > 30) {
-                    curId++;
-                    Logger::log("ID: %d", curId);
-                }
-            } else {
-                upCounter = 0;
-            }
-
-            /* fun values with bd->device->GetTextureHandle(curId, 256):
-             * 282 = Window Texture
-             * 393 = Some sort of render pass (shadow?) nvm it just seems to be the first occurrence of many more textures like it
-             * 257 = debug font texture
-             */
-
-            return curId;
-        }
-    }
+    void setGameSamplerPool(const nvn::SamplerPool *pool) { sGameSamplerPool = pool; }
 
     NvnBackendData *getBackendData() {
         NvnBackendData *result = ImGui::GetCurrentContext() ? (NvnBackendData *) ImGui::GetIO().BackendRendererUserData
@@ -87,26 +44,26 @@ namespace ImguiNvnBackend {
         return result;
     }
 
-    bool createShaders() {
+    static u8 sLinearToSrgb[256];
 
-        Logger::log("Creating/Loading Shaders.");
-
-        auto bd = getBackendData();
-
-        Logger::log("Unable to compile shaders at runtime. falling back to pre-compiled shaders.");
-
-        auto handle = FileUtil::readFile(ROM_MOUNT ":/shaders/imgui.bin", 0x1000);
-        if (handle.has_value()) {
-            auto h = std::move(handle.value());
-            bd->imguiShaderBinary.size = h.size;
-            bd->imguiShaderBinary.ptr = std::static_pointer_cast<u8>(h.buffer);
+    static void buildColorTable() {
+        for (int i = 0; i < 256; i++) {
+            float c = i / 255.0f;
+            float encoded = c <= 0.0031308f ? c * 12.92f : 1.055f * powf(c, 1.0f / 2.4f) - 0.055f;
+            sLinearToSrgb[i] = static_cast<u8>(encoded * 255.0f + 0.5f);
         }
+    }
 
-        if (bd->imguiShaderBinary.size > 0) {
-            return true;
-        }
+    static ImU32 mapToSrgb(ImU32 col) {
+        return IM_COL32(sLinearToSrgb[(col >> IM_COL32_R_SHIFT) & 0xFF],
+                        sLinearToSrgb[(col >> IM_COL32_G_SHIFT) & 0xFF],
+                        sLinearToSrgb[(col >> IM_COL32_B_SHIFT) & 0xFF],
+                        (col >> IM_COL32_A_SHIFT) & 0xFF);
+    }
 
-        return false;
+    static int getShaderGpuVersion(const u8 *shaderBinary) {
+        auto *header = reinterpret_cast<const BinaryHeader *>(shaderBinary);
+        return reinterpret_cast<const u32 *>(shaderBinary + header->mFragmentControlOffset)[1];
     }
 
     bool setupFont() {
@@ -123,21 +80,28 @@ namespace ImguiNvnBackend {
         bd->device->GetInteger(nvn::DeviceInfo::SAMPLER_DESCRIPTOR_SIZE, &sampDescSize);
         int texDescSize = 0;
         bd->device->GetInteger(nvn::DeviceInfo::TEXTURE_DESCRIPTOR_SIZE, &texDescSize);
+        int reservedSamplers = 0;
+        bd->device->GetInteger(nvn::DeviceInfo::RESERVED_SAMPLER_DESCRIPTORS, &reservedSamplers);
+        int reservedTextures = 0;
+        bd->device->GetInteger(nvn::DeviceInfo::RESERVED_TEXTURE_DESCRIPTORS, &reservedTextures);
 
-        int sampMemPoolSize = sampDescSize * MaxSampDescriptors;
-        int texMemPoolSize = texDescSize * MaxTexDescriptors;
+        bd->samplerId = reservedSamplers;
+        bd->textureId = reservedTextures;
+
+        int sampMemPoolSize = ALIGN_UP(sampDescSize * (reservedSamplers + 1), texDescSize);
+        int texMemPoolSize = texDescSize * (reservedTextures + 1);
         int totalPoolSize = ALIGN_UP(sampMemPoolSize + texMemPoolSize, 0x1000);
         if (!MemoryPoolMaker::createPool(&bd->sampTexMemPool, totalPoolSize)) {
             Logger::log("Failed to Create Texture/Sampler Memory Pool!");
             return false;
         }
 
-        if (!bd->samplerPool.Initialize(&bd->sampTexMemPool, 0, MaxSampDescriptors)) {
+        if (!bd->samplerPool.Initialize(&bd->sampTexMemPool, 0, reservedSamplers + 1)) {
             Logger::log("Failed to Create Sampler Pool!");
             return false;
         }
 
-        if (!bd->texPool.Initialize(&bd->sampTexMemPool, sampMemPoolSize, MaxTexDescriptors)) {
+        if (!bd->texPool.Initialize(&bd->sampTexMemPool, sampMemPoolSize, reservedTextures + 1)) {
             Logger::log("Failed to Create Texture Pool!");
             return false;
         }
@@ -145,22 +109,24 @@ namespace ImguiNvnBackend {
         // convert imgui font texels
 
         unsigned char *pixels;
-        int width, height, pixelByteSize;
-        io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height, &pixelByteSize);
-        int texPoolSize = pixelByteSize * width * height;
-
-        if (!MemoryPoolMaker::createPool(&bd->fontMemPool, ALIGN_UP(texPoolSize, 0x1000),
-                                         nvn::MemoryPoolFlags::CPU_UNCACHED | nvn::MemoryPoolFlags::GPU_CACHED)) {
-            Logger::log("Failed to Create Font Memory Pool!");
-            return false;
-        }
+        int width, height;
+        io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
 
         bd->texBuilder.SetDefaults()
                 .SetDevice(bd->device)
                 .SetTarget(nvn::TextureTarget::TARGET_2D)
                 .SetFormat(nvn::Format::RGBA8)
-                .SetSize2D(width, height)
-                .SetStorage(&bd->fontMemPool, 0);
+                .SetSize2D(width, height);
+
+        size_t texStorageSize = bd->texBuilder.GetStorageSize();
+
+        if (!MemoryPoolMaker::createPool(&bd->fontMemPool, ALIGN_UP(texStorageSize, 0x1000),
+                                         nvn::MemoryPoolFlags::CPU_UNCACHED | nvn::MemoryPoolFlags::GPU_CACHED)) {
+            Logger::log("Failed to Create Font Memory Pool!");
+            return false;
+        }
+
+        bd->texBuilder.SetStorage(&bd->fontMemPool, 0);
 
         if (!bd->fontTexture.Initialize(&bd->texBuilder)) {
             Logger::log("Failed to Create Font Texture!");
@@ -191,9 +157,6 @@ namespace ImguiNvnBackend {
             return false;
         }
 
-        bd->textureId = 257;
-        bd->samplerId = 257;
-
         bd->texPool.RegisterTexture(bd->textureId, &bd->fontTexture, nullptr);
         bd->samplerPool.RegisterSampler(bd->samplerId, &bd->fontSampler);
 
@@ -205,20 +168,36 @@ namespace ImguiNvnBackend {
         return true;
     }
 
-    bool setupShaders(u8 *shaderBinary, ulong binarySize) {
+    bool setupShaders() {
 
         Logger::log("Setting up ImGui Shaders.");
 
         auto bd = getBackendData();
+
+        int maxGpuVersion = 0;
+        bd->device->GetInteger(nvn::DeviceInfo::GLSLC_MAX_SUPPORTED_GPU_CODE_MAJOR_VERSION, &maxGpuVersion);
+        bool isNvn2 = maxGpuVersion > getShaderGpuVersion(ImGui_Nvn_bin);
+
+        if (isNvn2) {
+            Logger::log("Detected NVN2");
+        } else {
+            Logger::log("Detected NVN1");
+        }
+
+        const u8 *shaderBinary = isNvn2 ? ImGui_Nvn2_bin : ImGui_Nvn_bin;
+        size_t binarySize = isNvn2 ? ImGui_Nvn2_bin_size : ImGui_Nvn_bin_size;
 
         if (!bd->shaderProgram.Initialize(bd->device)) {
             Logger::log("Failed to Initialize Shader Program!");
             return false;
         }
 
-        bd->shaderMemory = new MemoryBuffer(binarySize, nvn::MemoryPoolFlags::CPU_UNCACHED |
-                                                            nvn::MemoryPoolFlags::GPU_CACHED |
-                                                            nvn::MemoryPoolFlags::SHADER_CODE);
+        int codePadding = 0;
+        bd->device->GetInteger(nvn::DeviceInfo::SHADER_CODE_MEMORY_POOL_PADDING_SIZE, &codePadding);
+
+        bd->shaderMemory = new MemoryBuffer(binarySize + codePadding, nvn::MemoryPoolFlags::CPU_UNCACHED |
+                                                                          nvn::MemoryPoolFlags::GPU_CACHED |
+                                                                          nvn::MemoryPoolFlags::SHADER_CODE);
 
         if (!bd->shaderMemory->IsBufferReady()) {
             Logger::log("Shader Memory Pool not Ready! Unable to continue.");
@@ -226,17 +205,17 @@ namespace ImguiNvnBackend {
         }
 
         memcpy(bd->shaderMemory->GetMemPtr(), shaderBinary, binarySize);
-        BinaryHeader offsetData = BinaryHeader((u32 *) shaderBinary);
+        auto *offsetData = reinterpret_cast<const BinaryHeader *>(shaderBinary);
 
         nvn::BufferAddress addr = bd->shaderMemory->GetBufferAddress();
 
         nvn::ShaderData &vertShaderData = bd->shaderDatas[0];
-        vertShaderData.data = addr + offsetData.mVertexDataOffset;
-        vertShaderData.control = shaderBinary + offsetData.mVertexControlOffset;
+        vertShaderData.data = addr + offsetData->mVertexDataOffset;
+        vertShaderData.control = shaderBinary + offsetData->mVertexControlOffset;
 
         nvn::ShaderData &fragShaderData = bd->shaderDatas[1];
-        fragShaderData.data = addr + offsetData.mFragmentDataOffset;
-        fragShaderData.control = shaderBinary + offsetData.mFragmentControlOffset;
+        fragShaderData.data = addr + offsetData->mFragmentDataOffset;
+        fragShaderData.control = shaderBinary + offsetData->mFragmentControlOffset;
 
         if (!bd->shaderProgram.SetShaders(2, bd->shaderDatas)) {
             Logger::log("Failed to Set shader data for program.");
@@ -244,15 +223,6 @@ namespace ImguiNvnBackend {
         }
 
         bd->shaderProgram.SetDebugLabel("ImGuiShader");
-
-        // Uniform Block Object Memory Setup
-
-        bd->uniformMemory = new MemoryBuffer(UBOSIZE);
-
-        if (!bd->uniformMemory->IsBufferReady()) {
-            Logger::log("Uniform Memory Pool not Ready! Unable to continue.");
-            return false;
-        }
 
         // setup vertex attrib & stream
 
@@ -294,30 +264,15 @@ namespace ImguiNvnBackend {
 
         bd->device = initInfo.device;
         bd->queue = initInfo.queue;
-        bd->cmdBuf = (nvn::CommandBuffer*)aligned_alloc(8, sizeof(nvn::CommandBuffer));
-
-#define CMD_POOL_SIZE ALIGN_UP(0x4000, 512)
-#define CTRL_POOL_SIZE ALIGN_UP(0x1000, 256)
-
-        auto pool = aligned_alloc(0x1000, CMD_POOL_SIZE);
-
-        nvn::MemoryPoolBuilder builder = {};
-        nvn::pfncpp_nvnMemoryPoolBuilderSetDevice(&builder, bd->device);
-        nvn::pfncpp_nvnMemoryPoolBuilderSetFlags(&builder, nvn::MemoryPoolFlags::CPU_UNCACHED | nvn::MemoryPoolFlags::GPU_CACHED | nvn::MemoryPoolFlags::SHADER_CODE);
-        nvn::pfncpp_nvnMemoryPoolBuilderSetStorage(&builder, pool, CMD_POOL_SIZE);
-        if (!nvn::pfncpp_nvnMemoryPoolInitialize(&bd->cmdCmdPool, &builder)) {
-            Logger::log("Failed to Initialize Command Pool!");
-            return;
-        }
-
-        bd->cmdCtrlPool = aligned_alloc(8, CMD_POOL_SIZE);
-
-        bd->cmdBuf->Initialize(bd->device);
-        bd->cmdBuf->AddCommandMemory(&bd->cmdCmdPool, 0, CMD_POOL_SIZE);
-        bd->cmdBuf->AddControlMemory(bd->cmdCtrlPool, CTRL_POOL_SIZE);
-
-        bd->viewportSize = ImVec2(1280, 720);
         bd->isInitialized = false;
+
+        void *cmdBufMemory = aligned_alloc(0x10, CommandBufferStorageSize);
+        memset(cmdBufMemory, 0, CommandBufferStorageSize);
+        bd->cmdBuf = static_cast<nvn::CommandBuffer *>(cmdBufMemory);
+
+        bool isCmdBufReady = MemoryPoolMaker::createPool(&bd->cmdCmdPool, CMD_POOL_SIZE);
+        bd->cmdCtrlPool = aligned_alloc(0x1000, CTRL_POOL_SIZE);
+        isCmdBufReady = isCmdBufReady && bd->cmdBuf->Initialize(bd->device);
 
         Logger::log("Adding Default Font.");
 
@@ -330,19 +285,17 @@ namespace ImguiNvnBackend {
         io.Fonts->AddFontFromMemoryCompressedTTF(&migu_1p_compressed_data, migu_1p_compressed_size, 18.0f, &config, io.Fonts->GetGlyphRangesJapanese());
         io.Fonts->AddFontFromMemoryCompressedTTF(&migu_1p_compressed_data, migu_1p_compressed_size, 18.0f, &config, io.Fonts->GetGlyphRangesChineseFull());
 #endif
+        buildColorTable();
+        io.Fonts->Build();
+
         Logger::log("Creating Shaders.");
+        if (isCmdBufReady && setupShaders() && setupFont()) {
+            Logger::log("Rendering Setup!");
 
-        if (createShaders()) {
-            Logger::log("Shader Binaries Loaded! Setting up Render Data.");
+            bd->isInitialized = true;
 
-            if (setupShaders(bd->imguiShaderBinary.ptr.get(), bd->imguiShaderBinary.size) && setupFont()) {
-                Logger::log("Rendering Setup!");
-
-                bd->isInitialized = true;
-
-            } else {
-                Logger::log("Failed to Setup Render Data!");
-            }
+        } else {
+            Logger::log("Failed to Setup Render Data!");
         }
     }
 
@@ -435,6 +388,14 @@ namespace ImguiNvnBackend {
         blendState.SetBlendEquation(nvn::BlendEquation::ADD, nvn::BlendEquation::ADD);
         bd->cmdBuf->BindBlendState(&blendState);
 
+        nvn::DepthStencilState depthState;
+        depthState.SetDefaults();
+        depthState.SetDepthTestEnable(false);
+        depthState.SetDepthWriteEnable(false);
+        depthState.SetStencilTestEnable(false);
+        bd->cmdBuf->BindDepthStencilState(&depthState);
+
+        bd->cmdBuf->BindProgram(&bd->shaderProgram, nvn::ShaderStageBits::ALL_GRAPHICS_BITS);
         bd->cmdBuf->BindVertexAttribState(3, bd->attribStates);
         bd->cmdBuf->BindVertexStreamState(1, &bd->streamState);
 
@@ -442,28 +403,32 @@ namespace ImguiNvnBackend {
         bd->cmdBuf->SetSamplerPool(&bd->samplerPool);
     }
 
-    void renderDrawData(ImDrawData *drawData) {
-        // defaults
-        int width, height;
-#ifdef IMGUI_720
-        width = 1280;
-        height = 720;
-#else
-        width = 1920;
-        height = 1080;
-#endif
-//        if (displayPtr != nullptr) {  // I can guarantee this isn't null
-//            nn::vi::GetDisplayResolution(&width, &height, displayPtr);
-//            Logger::log("Display Resolution: %d x %d", width, height);
-//        }
+    static bool reserveBuffer(MemoryBuffer *&buffer, size_t size, const char *name) {
+        if (buffer && buffer->IsBufferReady() && buffer->GetPoolSize() >= size) {
+            return true;
+        }
 
+        if (buffer) {
+            if (buffer->IsBufferReady()) {
+                buffer->Finalize();
+            }
+            delete buffer;
+        }
+
+        Logger::log("Allocating %s Buffer of Size: %zu", name, size * 2);
+        buffer = new MemoryBuffer(size * 2);
+
+        return buffer->IsBufferReady();
+    }
+
+    void renderDrawData(ImDrawData *drawData) {
         // we dont need to process any data if it isnt valid
         if (!drawData->Valid) {
 //            Logger::log("Draw Data was Invalid! Skipping Render.");
             return;
         }
         // if we dont have any command lists to draw, we can stop here
-        if (drawData->CmdListsCount == 0) {
+        if (drawData->CmdListsCount == 0 || drawData->TotalVtxCount == 0) {
 //            Logger::log("Command List was Empty! Skipping Render.");
             return;
         }
@@ -474,74 +439,32 @@ namespace ImguiNvnBackend {
 
         // if something went wrong during backend setup, don't try to render anything
         if (!bd->isInitialized) {
-            Logger::log("Backend Data was not fully initialized!");
             return;
         }
 
-        // initializes/resizes buffer used for all vertex data created by ImGui
-        size_t totalVtxSize = drawData->TotalVtxCount * sizeof(ImDrawVert);
-        if (!bd->vtxBuffer || bd->vtxBuffer->GetPoolSize() < totalVtxSize) {
-            if (bd->vtxBuffer) {
-                bd->vtxBuffer->Finalize();
-                IM_DELETE(bd->vtxBuffer);
-                Logger::log("Resizing Vertex Buffer to Size: %d", totalVtxSize);
-            } else {
-                Logger::log("Initializing Vertex Buffer to Size: %d", totalVtxSize);
-            }
-
-            bd->vtxBuffer = new MemoryBuffer(totalVtxSize);
-        }
-
-        // initializes/resizes buffer used for all index data created by ImGui
-        size_t totalIdxSize = drawData->TotalIdxCount * sizeof(ImDrawIdx);
-        if (!bd->idxBuffer || bd->idxBuffer->GetPoolSize() < totalIdxSize) {
-            if (bd->idxBuffer) {
-
-                bd->idxBuffer->Finalize();
-                IM_DELETE(bd->idxBuffer);
-
-                Logger::log("Resizing Index Buffer to Size: %d", totalIdxSize);
-            } else {
-                Logger::log("Initializing Index Buffer to Size: %d", totalIdxSize);
-            }
-
-            bd->idxBuffer = new MemoryBuffer(totalIdxSize);
-        }
-
-        // if we fail to resize/init either buffers, end execution before we try to use said invalid buffer(s)
-        if (!(bd->vtxBuffer->IsBufferReady() && bd->idxBuffer->IsBufferReady())) {
-            Logger::log("Cannot Draw Data! Buffers are not Ready. (%d. %d)", bd->vtxBuffer->IsBufferReady(), bd->idxBuffer->IsBufferReady());
+        if (!reserveBuffer(bd->vtxBuffer, drawData->TotalVtxCount * sizeof(ImDrawVert), "Vertex") ||
+            !reserveBuffer(bd->idxBuffer, drawData->TotalIdxCount * sizeof(ImDrawIdx), "Index")) {
+            Logger::log("Cannot Draw Data! Buffers are not ready.");
             return;
         }
-
-        // Logger::log("Adding memory to Command Buffer: %p, %p", bd->cmdCmdPool.GetBufferAddress(), bd->cmdCtrlPool);
 
         bd->cmdBuf->AddCommandMemory(&bd->cmdCmdPool, 0, CMD_POOL_SIZE);
         bd->cmdBuf->AddControlMemory(bd->cmdCtrlPool, CTRL_POOL_SIZE);
         bd->cmdBuf->BeginRecording(); // start recording our commands to the cmd buffer
-
-        // Logger::log("Binding %p to %p", &bd->shaderProgram, bd->cmdBuf);
-
-        bd->cmdBuf->BindProgram(&bd->shaderProgram, nvn::ShaderStageBits::VERTEX |
-                                                    nvn::ShaderStageBits::FRAGMENT); // bind main imgui shader
-
-        // Logger::log("Binding buffer %p to %p", bd->uniformMemory->GetBufferAddress(), bd->cmdBuf);
-
-        bd->cmdBuf->BindUniformBuffer(nvn::ShaderStage::VERTEX, 0, *bd->uniformMemory,
-                                      UBOSIZE); // bind uniform block ptr
-        bd->cmdBuf->UpdateUniformBuffer(*bd->uniformMemory, UBOSIZE, 0, sizeof(projMatrix),
-                                        &projMatrix); // add projection matrix data to uniform data
 
         setRenderStates(); // sets up the rest of the render state, required so that our shader properly gets drawn to the screen
 
         size_t vtxOffset = 0, idxOffset = 0;
         nvn::TextureHandle boundTextureHandle = 0;
 
-        ImVec2 newRes = getBackendData()->viewportSize;
-        bd->cmdBuf->SetViewport(0, 0, newRes.x, newRes.y);
+        const ImVec2 displaySize = io.DisplaySize;
+        const ImVec2 viewport = sViewportSize;
+        const ImVec2 scale(viewport.x / displaySize.x, viewport.y / displaySize.y);
+
+        bd->cmdBuf->SetViewport(0, 0, viewport.x, viewport.y);
 
         // load data into buffers, and process draw commands
-        for (size_t i = 0; i < drawData->CmdListsCount; i++) {
+        for (int i = 0; i < drawData->CmdListsCount; i++) {
 
             auto cmdList = drawData->CmdLists[i];
 
@@ -552,20 +475,38 @@ namespace ImguiNvnBackend {
             // bind vtx buffer at the current offset
             bd->cmdBuf->BindVertexBuffer(0, (*bd->vtxBuffer) + vtxOffset, vtxSize);
 
-            // copy data from imgui command list into our gpu dedicated memory
-            memcpy(bd->vtxBuffer->GetMemPtr() + vtxOffset, cmdList->VtxBuffer.Data, vtxSize);
+            auto *vtxDst = reinterpret_cast<ImDrawVert *>(bd->vtxBuffer->GetMemPtr() + vtxOffset);
+            for (int j = 0; j < cmdList->VtxBuffer.Size; j++) {
+                ImDrawVert vtx = cmdList->VtxBuffer[j];
+                vtx.pos.x /= displaySize.x;
+                vtx.pos.y /= displaySize.y;
+#ifndef IMGUI_NVN_SRGB
+                vtx.col = mapToSrgb(vtx.col);
+#endif
+                vtxDst[j] = vtx;
+            }
             memcpy(bd->idxBuffer->GetMemPtr() + idxOffset, cmdList->IdxBuffer.Data, idxSize);
 
             for (auto& cmd: cmdList->CmdBuffer) {
 
-                // im not exactly sure this scaling is a good solution,
-                // for some reason imgui clipping coords are relative to 720p instead of whatever I set for disp size.
-                // bd->cmdBuf->SetScissor(cmd.ClipRect.x, cmd.ClipRect.y, newRes.x - cmd.ClipRect.x, newRes.y - cmd.ClipRect.y);
-                if (newRes.y == 1080) {
-                    bd->cmdBuf->SetScissor(cmd.ClipRect.x, cmd.ClipRect.y, cmd.ClipRect.z * 1.5 - cmd.ClipRect.x, cmd.ClipRect.w * 1.5 - cmd.ClipRect.y);
-                } else {
-                    bd->cmdBuf->SetScissor(cmd.ClipRect.x, cmd.ClipRect.y, cmd.ClipRect.z - cmd.ClipRect.x, cmd.ClipRect.w - cmd.ClipRect.y);
+                if (cmd.UserCallback) {
+                    if (cmd.UserCallback == ImDrawCallback_ResetRenderState) {
+                        setRenderStates();
+                        boundTextureHandle = 0;
+                    } else {
+                        cmd.UserCallback(cmdList, &cmd);
+                    }
+                    continue;
                 }
+
+                int minX = std::max(cmd.ClipRect.x * scale.x, 0.0f);
+                int minY = std::max(cmd.ClipRect.y * scale.y, 0.0f);
+                int maxX = std::min(cmd.ClipRect.z * scale.x, viewport.x);
+                int maxY = std::min(cmd.ClipRect.w * scale.y, viewport.y);
+                if (maxX <= minX || maxY <= minY) {
+                    continue;
+                }
+                bd->cmdBuf->SetScissor(minX, minY, maxX - minX, maxY - minY);
 
                 // get texture ID from the command
                 nvn::TextureHandle TexID = *(nvn::TextureHandle *) cmd.GetTexID();

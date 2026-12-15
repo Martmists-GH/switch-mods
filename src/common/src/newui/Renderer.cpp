@@ -1,3 +1,4 @@
+#ifdef IMGUI_ENABLED
 #include "Renderer.h"
 
 #include "checks.hpp"
@@ -267,3 +268,4 @@ namespace newui {
         ImGui::PopID();
     }
 }
+#endif

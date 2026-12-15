@@ -1,5 +1,4 @@
-#pragma once
-
+#ifdef IMGUI_ENABLED
 #include "script.h"
 
 #include "imgui.h"
@@ -72,3 +71,4 @@ namespace newui {
         Logger::log("%s", err);
     }
 }
+#endif

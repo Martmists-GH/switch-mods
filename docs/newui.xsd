@@ -72,7 +72,7 @@
       <xs:element name="TextDisabled" type="ui:TextDisabledType" />
       <xs:element name="Separator" type="ui:SeparatorType" />
       <xs:element name="SeparatorText" type="ui:SeparatorTextType" />
-      <xs:element name="Spacing" type="ui:SeparatorType" />
+      <xs:element name="Spacing" type="ui:SpacerType" />
       <xs:element name="Callback" type="ui:CallbackType" />
 
       <xs:element name="Button" type="ui:ButtonType" />
@@ -247,14 +247,18 @@
     <xs:attribute name="weight" type="xs:float" default="0" />
   </xs:complexType>
 
-  <xs:complexType name="SeparatorType" />
+  <xs:complexType name="SeparatorType">
+    <xs:attribute name="weight" type="xs:float" default="0" />
+  </xs:complexType>
 
   <xs:complexType name="SeparatorTextType">
     <xs:attribute name="content" type="xs:string" use="required" />
     <xs:attribute name="weight" type="xs:float" default="0" />
   </xs:complexType>
 
-  <xs:complexType name="SpacerType" />
+  <xs:complexType name="SpacerType">
+    <xs:attribute name="weight" type="xs:float" default="0" />
+  </xs:complexType>
 
   <xs:complexType name="CallbackType" mixed="true">
     <xs:attribute name="onframe" type="ui:Callback" use="optional" />

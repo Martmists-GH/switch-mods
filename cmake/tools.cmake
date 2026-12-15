@@ -63,20 +63,23 @@ if (NOT EXISTS "${PROJECT_SOURCE_DIR}/tools/sail")
 endif ()
 set(sail "${PROJECT_SOURCE_DIR}/tools/sail")
 function(create_sail variant module_folder)
+    set(SAIL_OUT "${CMAKE_CURRENT_BINARY_DIR}/sail_output_${variant}")
     file(GLOB SAIL_FILES CONFIGURE_DEPENDS ${module_folder}/*.sym)
     add_custom_command(
-        OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/sail_output_${variant}/fakesymbols.so"
-        OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/sail_output_${variant}/symboldb.o"
-        OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/sail_output_${variant}/datablocks.o"
-        COMMAND mkdir -p "${CMAKE_CURRENT_BINARY_DIR}/sail_output_${variant}"
-        COMMAND ${sail} ${module_folder}/ModuleList.sym ${module_folder}/VersionList.sym "${CMAKE_CURRENT_BINARY_DIR}/sail_output_${variant}" ${CMAKE_C_COMPILER} 0 L "${module_folder}/game"
+        OUTPUT "${SAIL_OUT}/fakesymbols.so"
+        OUTPUT "${SAIL_OUT}/symboldb.o"
+        OUTPUT "${SAIL_OUT}/datablocks.o"
+        COMMAND mkdir -p "${SAIL_OUT}}"
+        COMMAND ${sail} ${module_folder}/ModuleList.sym ${module_folder}/VersionList.sym "${SAIL_OUT}" ${CMAKE_C_COMPILER} 0 L "${module_folder}/game"
         DEPENDS ${SAIL_FILES} ${variant}_sail_prepare
     )
+    set(SAIL_OUTPUTS "${SAIL_OUT}/fakesymbols.so" "${SAIL_OUT}/symboldb.o")
     add_custom_target(
         ${variant}_sail
-        DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/sail_output_${variant}/fakesymbols.so" "${CMAKE_CURRENT_BINARY_DIR}/sail_output_${variant}/symboldb.o"
+        DEPENDS ${SAIL_OUTPUTS}
     )
     add_dependencies(${variant} ${variant}_sail)
+    set_property(TARGET ${variant} APPEND PROPERTY LINK_DEPENDS ${SAIL_OUTPUTS})
 endfunction()
 
 # UAM

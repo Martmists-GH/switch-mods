@@ -1,3 +1,4 @@
+#ifdef IMGUI_ENABLED
 #include "imgui_internal.h"
 #include "logger/logger.h"
 #include "newui/newui.h"
@@ -248,3 +249,4 @@ namespace newui {
         }
     }
 }
+#endif

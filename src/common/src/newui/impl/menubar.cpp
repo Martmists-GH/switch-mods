@@ -1,3 +1,4 @@
+#ifdef IMGUI_ENABLED
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "newui/newui.h"
@@ -58,3 +59,4 @@ namespace newui {
         }
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#ifdef IMGUI_ENABLED
 #include "imgui.h"
 #include "newui/newui.h"
 
@@ -152,3 +153,4 @@ namespace newui {
         if (varPushes > 0) ImGui::PopStyleVar(varPushes);
     }
 }
+#endif

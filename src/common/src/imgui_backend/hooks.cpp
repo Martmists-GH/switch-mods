@@ -9,6 +9,7 @@
 #include "imgui_backend/imgui_impl_nvn.hpp"
 #include "nvn/nvn.h"
 #include "nvn/nvn_Cpp.h"
+#include "nvn/nvn_CppMethods.h"
 #include "nn/hid.h"
 #include "nn/hid_detail.h"
 #include "logger/logger.h"
@@ -22,8 +23,6 @@ nvn::CommandBufferInitializeFunc tempBufferInitFuncPtr;
 nvn::DeviceInitializeFunc tempDeviceInitFuncPtr;
 nvn::QueueInitializeFunc tempQueueInitFuncPtr;
 nvn::QueuePresentTextureFunc tempPresentTexFunc;
-nvn::TextureGetWidthFunc tempTexGetWidthFunc;
-nvn::TextureGetHeightFunc tempTexGetHeightFunc;
 nvn::WindowBuilderSetTexturesFunc tempWindowBuilderSetTexFunc;
 nvn::WindowSetCropFunc tempWindowSetCropFunc;
 nvn::CommandBufferSetTexturePoolFunc tempCommandSetTexturePoolFunc;
@@ -92,35 +91,21 @@ bool InitImGui() {
     }
 }
 
-static nvn::CommandBuffer* __cmdBuf = nullptr;
-static const nvn::TexturePool* __texturePool = nullptr;
-static const nvn::SamplerPool* __samplerPool = nullptr;
-
 void setTexturePool(nvn::CommandBuffer* cmdBuf, const nvn::TexturePool* pool) {
-    __cmdBuf = cmdBuf;
-    __texturePool = pool;
+    ImguiNvnBackend::setGameTexturePool(pool);
 
     tempCommandSetTexturePoolFunc(cmdBuf, pool);
 }
 
 void setSamplerPool(nvn::CommandBuffer* cmdBuf, const nvn::SamplerPool* pool) {
-    __samplerPool = pool;
+    ImguiNvnBackend::setGameSamplerPool(pool);
 
     tempCommandSetSamplerPoolFunc(cmdBuf, pool);
 }
 
 void presentTexture(nvn::Queue *queue, nvn::Window *window, int texIndex) {
-    auto* buf = __cmdBuf;
-    auto* pool = __texturePool;
-    auto* samplerPool = __samplerPool;
-
     if (hasInitImGui) {
         procDraw();
-        // buf->BeginRecording();
-        // tempCommandSetTexturePoolFunc(buf, pool);
-        // tempCommandSetSamplerPoolFunc(buf, samplerPool);
-        // auto handle = buf->EndRecording();
-        // queue->SubmitCommands(1, &handle);
     }
     tempPresentTexFunc(queue, window, texIndex);
 }
@@ -128,20 +113,13 @@ void presentTexture(nvn::Queue *queue, nvn::Window *window, int texIndex) {
 void windowBuilderSetTextures(nvn::WindowBuilder *builder, int count, nvn::Texture * const*textures) {
     tempWindowBuilderSetTexFunc(builder, count, textures);
 
-    if (hasInitImGui) {
-        int h = tempTexGetHeightFunc(textures[0]);
-        int w = tempTexGetWidthFunc(textures[0]);
-
-        ImguiNvnBackend::getBackendData()->viewportSize = ImVec2(w, h);
-    }
+    ImguiNvnBackend::setViewportSize(ImVec2(textures[0]->GetWidth(), textures[0]->GetHeight()));
 }
 
 void setCrop(nvn::Window *window, int x, int y, int w, int h) {
     tempWindowSetCropFunc(window, x, y, w, h);
 
-    if (hasInitImGui) {
-        ImguiNvnBackend::getBackendData()->viewportSize = ImVec2(w, h);
-    }
+    ImguiNvnBackend::setViewportSize(ImVec2(w, h));
 }
 
 NVNboolean deviceInit(nvn::Device *device, const nvn::DeviceBuilder *builder) {
@@ -168,19 +146,6 @@ NVNboolean cmdBufInit(nvn::CommandBuffer *buffer, nvn::Device *device) {
         Logger::log("Initializing ImGui.");
         hasInitImGui = InitImGui();
         if (hasInitImGui) {
-#ifdef IMGUI_NVN_SRGB
-            ImGuiStyle &style = ImGui::GetStyle();
-            for (int i = 0; i < ImGuiCol_COUNT; i++) {
-                ImVec4 &col = style.Colors[i];
-                col.x = col.x <= 0.04045f ? col.x / 12.92f
-                                          : pow((col.x + 0.055f) / 1.055f, 2.4f);
-                col.y = col.y <= 0.04045f ? col.y / 12.92f
-                                          : pow((col.y + 0.055f) / 1.055f, 2.4f);
-                col.z = col.z <= 0.04045f ? col.z / 12.92f
-                                          : pow((col.z + 0.055f) / 1.055f, 2.4f);
-            }
-#endif
-
             setup_ui();
         }
     }
@@ -189,7 +154,7 @@ NVNboolean cmdBufInit(nvn::CommandBuffer *buffer, nvn::Device *device) {
 }
 
 nvn::GenericFuncPtrFunc getProc(nvn::Device *device, const char *procName) {
-    nvn::GenericFuncPtrFunc ptr = tempGetProcAddressFuncPtr(nvnDevice, procName);
+    nvn::GenericFuncPtrFunc ptr = tempGetProcAddressFuncPtr(device, procName);
 
     if (strcmp(procName, "nvnQueueInitialize") == 0) {
         tempQueueInitFuncPtr = (nvn::QueueInitializeFunc) ptr;
@@ -203,10 +168,6 @@ nvn::GenericFuncPtrFunc getProc(nvn::Device *device, const char *procName) {
     } else if (strcmp(procName, "nvnWindowBuilderSetTextures") == 0) {
         tempWindowBuilderSetTexFunc = (nvn::WindowBuilderSetTexturesFunc) ptr;
         return (nvn::GenericFuncPtrFunc) &windowBuilderSetTextures;
-    } else if (strcmp(procName, "nvnTextureGetWidth") == 0) {
-        tempTexGetWidthFunc = (nvn::TextureGetWidthFunc) ptr;
-    } else if (strcmp(procName, "nvnTextureGetHeight") == 0) {
-        tempTexGetHeightFunc = (nvn::TextureGetHeightFunc) ptr;
     } else if (strcmp(procName, "nvnWindowSetCrop") == 0) {
         tempWindowSetCropFunc = (nvn::WindowSetCropFunc) ptr;
         return (nvn::GenericFuncPtrFunc) &setCrop;

@@ -137,17 +137,16 @@
 
     <CollapsingHeader label="Weather">
       <Button label="Reset" onclick="ffi._ZN2ik24EventSystemCallFunctions17ReleaseFixWeatherEv()" />
-      {% if GAME_VERSION in ["2.0.2"] %}
-        {% set weather_types = ["Sunny", "Cloudy", "Rain", "Storm", "Snow", "Snowstorm", "Diamonddust", "Sandstorm", "Mist", "Clear_Sunny", "Rainbow"] %}
-      {% else %}
-        {% set weather_types = ["Sunny", "Cloudy", "Rain", "Storm", "Snow", "Snowstorm", "Diamonddust", "Sandstorm", "Mist"] %}
-      {% endif %}
+      {% set weather_types = ["Sunny", "Cloudy", "Rain", "Storm", "Snow", "Snowstorm", "Diamonddust", "Sandstorm", "Mist", "Clear_Sunny", "Rainbow", ""] %}
       {% for weather in weather_types %}
-      {% if loop.index % 3 == 0 %}<Row>{% endif %}
-      <Button label='{{ replace(weather, "_", " ") }}' onclick="ffi.hook_setWeather('{{ lower(weather) }}')" weight="1" />
-      {% if loop.index % 3 == 2 %}</Row>{% endif %}
+        {% if loop.index % 3 == 0 %}<Row>{% endif %}
+        {% if weather != "" %}
+          <Button label='{{ replace(weather, "_", " ") }}' onclick="ffi.hook_setWeather('{{ lower(weather) }}')" weight="1" />
+        {% else %}
+          <Spacing weight="1" />
+        {% endif %}
+        {% if loop.index % 3 == 2 %}</Row>{% endif %}
       {% endfor %}
-
     </CollapsingHeader>
   </Window>
 </Root>

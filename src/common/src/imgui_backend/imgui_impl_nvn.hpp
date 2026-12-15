@@ -12,14 +12,12 @@
 #ifdef __cplusplus
 
 namespace ImguiNvnBackend {
-
-    static constexpr int MaxTexDescriptors = 256 + 100;
-    static constexpr int MaxSampDescriptors = 256 + 100;
+    static constexpr size_t CommandBufferStorageSize = 0xC0;
+    static_assert(sizeof(nvn::CommandBuffer) <= CommandBufferStorageSize);
 
     struct NvnBackendInitInfo {
         nvn::Device *device;
         nvn::Queue *queue;
-        nvn::CommandBuffer *cmdBuf;
     };
 
     struct NvnBackendData {
@@ -44,7 +42,6 @@ namespace ImguiNvnBackend {
         nvn::Program shaderProgram;
 
         MemoryBuffer *shaderMemory;
-        MemoryBuffer *uniformMemory;
 
         nvn::ShaderData shaderDatas[2]; // 0 - Vert 1 - Frag
 
@@ -71,7 +68,6 @@ namespace ImguiNvnBackend {
 
         MemoryBuffer *vtxBuffer;
         MemoryBuffer *idxBuffer;
-        ImVec2 viewportSize;
 
         // misc data
 
@@ -79,19 +75,21 @@ namespace ImguiNvnBackend {
         bool isInitialized;
 
         bool isDisableInput = true;
-
-        CompiledData imguiShaderBinary;
     };
 
-    bool createShaders();
-
-    bool setupShaders(u8 *shaderBinary, ulong binarySize);
+    bool setupShaders();
 
     bool setupFont();
 
     void InitBackend(const NvnBackendInitInfo &initInfo);
 
     void ShutdownBackend();
+
+    void setViewportSize(const ImVec2 &size);
+
+    void setGameTexturePool(const nvn::TexturePool *pool);
+
+    void setGameSamplerPool(const nvn::SamplerPool *pool);
 
     void updateInput();
 

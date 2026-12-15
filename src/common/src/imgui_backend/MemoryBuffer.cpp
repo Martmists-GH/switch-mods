@@ -93,9 +93,9 @@ MemoryBuffer::MemoryBuffer(size_t size, void *bufferPtr, nvn::MemoryPoolFlags fl
 }
 
 void MemoryBuffer::Finalize() {
-    free(memBuffer);
-    pool.Finalize();
     buffer.Finalize();
+    pool.Finalize();
+    free(memBuffer);
 }
 
 void MemoryBuffer::ClearBuffer() {

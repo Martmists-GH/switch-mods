@@ -1,5 +1,6 @@
 #pragma once
 
+#ifdef IMGUI_ENABLED
 #include <unordered_map>
 #include <unordered_set>
 
@@ -312,3 +313,4 @@ namespace newui {
         std::unordered_map<std::string, nlohmann::json> includeContextCache = {};
     };
 }
+#endif

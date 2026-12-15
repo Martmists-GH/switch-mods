@@ -1,3 +1,4 @@
+#ifdef IMGUI_ENABLED
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "logger/logger.h"
@@ -207,3 +208,4 @@ namespace newui {
         ImGui::EndGroup();
     }
 }
+#endif

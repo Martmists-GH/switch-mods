@@ -38,7 +38,8 @@ function(create_mod name folder)
         "${HAKKUN_LIB_DIR}/src/hk/ro/RoUtil.cpp"
         "${HAKKUN_LIB_DIR}/src/hk/ro/RoModule.cpp"
 
-        "${HAKKUN_LIB_DIR}/src/hk/sail/detail.cpp"
+        "${HAKKUN_LIB_DIR}/src/hk/sail/ModuleLoader.cpp"
+        "${HAKKUN_LIB_DIR}/src/hk/sail/Symbol.cpp"
         "${HAKKUN_LIB_DIR}/src/hk/sail/init.cpp"
 
         "${HAKKUN_LIB_DIR}/src/hk/services/am.cpp"
@@ -76,8 +77,8 @@ function(create_mod name folder)
     # Hakkun addons
     if (${MODULE_ARGS_WITH_IMGUI})
         list(APPEND ALL_INCLUDE
-            ${PROJECT_SOURCE_DIR}/lib/inja/single_include
-            ${PROJECT_SOURCE_DIR}/lib/imgui
+            "${PROJECT_SOURCE_DIR}/lib/inja/single_include"
+            "${PROJECT_SOURCE_DIR}/lib/imgui"
         )
         list(APPEND ALL_SOURCE
             "${PROJECT_SOURCE_DIR}/lib/imgui/imgui.cpp"
@@ -86,10 +87,10 @@ function(create_mod name folder)
             "${PROJECT_SOURCE_DIR}/lib/imgui/imgui_widgets.cpp"
             "${PROJECT_SOURCE_DIR}/lib/imgui/imgui_demo.cpp"
             "${PROJECT_SOURCE_DIR}/lib/imgui/imgui.cpp"
-
-            "${HAKKUN_ADDON_DIR}/Nvn/src/hk/nvn/nvn_CppFuncPtrImpl.cpp"
+            "${PROJECT_SOURCE_DIR}/lib/nnsdk/submodule/src/NintendoSDK/nvn/nvn_Impl.cpp"
         )
-        list(APPEND ALL_DEFINES IMGUI_ENABLED IMGUI_DISABLE_DEFAULT_ALLOCATORS IMGUI_USER_CONFIG="${CMAKE_SOURCE_DIR}/src/common/src/imgui_backend/nvn_imgui_config.h")
+        list(APPEND ALL_INCLUDE )
+        list(APPEND ALL_DEFINES NVN_API_CPP IMGUI_ENABLED IMGUI_DISABLE_DEFAULT_ALLOCATORS IMGUI_USER_CONFIG="${CMAKE_SOURCE_DIR}/src/common/src/imgui_backend/nvn_imgui_config.h")
     endif ()
 
     if (MODULE_ARGS_WITH_NVN)
@@ -361,6 +362,9 @@ function(create_mod_variant module variant title_id game)
                 -Wl,--exclude-libs=ALL
             )
         endif ()
+        target_link_options(${variant} PRIVATE
+            -Wl,--build-id=md5
+        )
     endif ()
 
     create_nso(${variant} "subsdk9")
@@ -421,8 +425,6 @@ function(create_releases_main module)
     create_release(modmanager TRUE "")
     create_release(ryujinx FALSE "$ENV{HOME}/.config/Ryujinx/sdcard")
     create_release(yuzu FALSE "$ENV{HOME}/.local/share/eden/sdmc")
-#    create_release(ryujinx FALSE "$ENV{HOME}/.config/Ryujinx/")
-#    create_release(yuzu FALSE "$ENV{HOME}/.local/share/eden/")
 endfunction()
 
 function(create_releases module game_name variant title_id)
@@ -455,7 +457,6 @@ function(create_releases module game_name variant title_id)
     create_release(atmosphere "atmosphere/contents/${title_id}/")
     create_release(modmanager "mods/${game_name}/${module}/contents/${title_id}/")
     create_release(ryujinx "atmosphere/contents/${title_id}/")
-#    create_release(yuzu "atmosphere/contents/${title_id}/")
 endfunction()
 
 function(has_commissions)

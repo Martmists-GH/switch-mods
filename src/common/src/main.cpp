@@ -117,6 +117,13 @@ HkTrampoline<void> MainInitHook = hk::hook::trampoline([]() -> void {
     MainInitHook.orig();
 });
 
+HkTrampoline<void, const char*> PreventUnmount = hk::hook::trampoline([](const char* param) {
+    if (strcmp(param, ROM_MOUNT) == 0) {
+        return;
+    }
+    return PreventUnmount.orig(param);
+});
+
 #ifdef ENABLE_FS_LOG
 static char buffer[0x200];
 HkTrampoline<void, nn::Result, char const*> fsErrorResultLogHook = hk::hook::trampoline([](nn::Result r, char const* msg) {
@@ -151,6 +158,7 @@ extern "C" void hkMain() {
     error_init();
 
     HK_ABORT_UNLESS_R(MainInitHook.installAtPtr(&nnMain));
+    HK_ABORT_UNLESS_R(PreventUnmount.installAtPtr(&nn::fs::Unmount));
 
 #ifdef ENABLE_FS_LOG
     fsErrorResultLogHook.installAtPtr(&nn::fs::detail::LogResultErrorMessage);

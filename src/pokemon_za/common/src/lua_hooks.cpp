@@ -11,6 +11,7 @@
 #include "lua_utils.h"
 #include "game_constants.h"
 #include "lua_ext/directory_loader.h"
+#include "lua_ext/ffi.h"
 
 static lua_State* gLuaState = nullptr;
 lua_State* get_lua_state() {
@@ -101,6 +102,7 @@ HkTrampoline<void, hxlua::State*, char*, uint64_t, gfl::StringView*> AfterMainHo
 
     if (++counter == 2) {
         registerLuaUtils(L);
+        luaopen_ffi(L);
         lua_mod_code(L);
 
         executeScriptsInDirectory(L, ROM_MOUNT ":/script/lua/boot");

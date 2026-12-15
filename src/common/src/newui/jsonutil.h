@@ -1,7 +1,32 @@
 #pragma once
 
 #include <charconv>
+#ifdef IMGUI_ENABLED
 #include "imgui.h"
+#else
+struct ImVec2
+{
+    float                                   x, y;
+    constexpr ImVec2(float _x, float _y)    : x(_x), y(_y) { }
+};
+struct ImVec4
+{
+    float                                                     x, y, z, w;
+    constexpr ImVec4()                                        : x(0.0f), y(0.0f), z(0.0f), w(0.0f) { }
+    constexpr ImVec4(float _x, float _y, float _z, float _w)  : x(_x), y(_y), z(_z), w(_w) { }
+};
+struct ImColor
+{
+    ImVec4          Value;
+    constexpr ImColor()                                             { }
+    constexpr ImColor(float r, float g, float b, float a = 1.0f)    : Value(r, g, b, a) { }
+    constexpr ImColor(const ImVec4& col)                            : Value(col) {}
+    constexpr ImColor(int r, int g, int b, int a = 255)             : Value((float)r * (1.0f / 255.0f), (float)g * (1.0f / 255.0f), (float)b * (1.0f / 255.0f), (float)a* (1.0f / 255.0f)) {}
+    constexpr ImColor(uint32_t rgba)                                : Value((float)((rgba >> 0) & 0xFF) * (1.0f / 255.0f), (float)((rgba >> 8) & 0xFF) * (1.0f / 255.0f), (float)((rgba >> 16) & 0xFF) * (1.0f / 255.0f), (float)((rgba >> 24) & 0xFF) * (1.0f / 255.0f)) {}
+    inline operator ImVec4() const                                  { return Value; }
+};
+#endif
+
 #include "pugixml.hpp"
 #include "nlohmann/json.hpp"
 #include "logger/logger.h"
