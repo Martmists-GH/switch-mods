@@ -5,7 +5,7 @@ set(CMAKE_SYSTEM_PROCESSOR aarch64)
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_VERSION "NX/Clang")
 
-find_program(CLANG_PATH NAMES clang-20 clang)
+find_program(CLANG_PATH NAMES clang-21 clang)
 cmake_path(SET ${CLANG_PATH} ${CLANG_PATH})
 cmake_path(GET ${CLANG_PATH} PARENT_PATH CLANG_DIR)
 

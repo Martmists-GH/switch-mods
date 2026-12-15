@@ -17,6 +17,7 @@ endif ()
 include(${CMAKE_CURRENT_SOURCE_DIR}/config.cmake)
 
 set(PUGIXML_NO_EXCEPTIONS ON)
+set(MBEDTLS_FATAL_WARNINGS OFF)
 
 add_subdirectory(lib/json)
 add_subdirectory(lib/pugixml)

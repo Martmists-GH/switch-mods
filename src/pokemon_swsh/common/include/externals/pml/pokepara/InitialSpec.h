@@ -1,5 +1,5 @@
 #pragma once
-#include "ls/util.h"
+#include "externals/util.h"
 
 namespace pml::pokepara {
     struct InitialSpec {
