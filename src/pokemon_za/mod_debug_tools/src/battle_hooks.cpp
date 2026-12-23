@@ -282,8 +282,10 @@ HkTrampoline<void, ik::TrainerComponent*, float> MegaEnergySetHook = hk::hook::t
 HkTrampoline<void, ik::FieldPokemonParam::instance*, int, int> SetMoveTimeoutHook = hk::hook::trampoline([](ik::FieldPokemonParam::instance* param, int waza, int type) {
     auto isPlayerOwned = false;
     auto party = cmn::GameData::GetPlayerParty();
-    for (int i = 0; i < 6; i++) {
-        if ((void*)param == party.m_ptr->GetMemberPtr(i).m_ptr) {
+    auto pid = param->fields.m_pp->fields.m_accessor->GetCoreDataBlockA().colorRnd;
+
+    for (int i = 0; i < party->GetMemberCount(); i++) {
+        if (pid == party->GetMemberPtr(i)->fields.m_pp->fields.m_accessor->GetCoreDataBlockA().colorRnd) {
             isPlayerOwned = true;
             break;
         }

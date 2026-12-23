@@ -263,10 +263,10 @@ static void reportException(nn::os::UserExceptionInfo const* info, const char* f
 
     frame* fp;
     if (info != nullptr) {
-        for (auto [e, m] : errorMessages) {
-            if (info->ErrorDescription == e) {
-                REPORT_APPEND("Error description: %s\n", m);
-                if (e == 0x0301) {
+        for (auto& err : errorMessages) {
+            if (info->ErrorDescription == err.code) {
+                REPORT_APPEND("Error description: %s\n", err.msg);
+                if (err.code == 0x0301) {
                     REPORT_APPEND("System call: %d\n", info->ESR & 0x1ffffff);
                 }
 

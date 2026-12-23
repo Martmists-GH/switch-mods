@@ -83,7 +83,7 @@ namespace ik {
         };
 
         struct fields : ik::UnitParam::fields {
-            pml::pokepara::PokemonParam* m_pp;
+            pml::pokepara::PokemonParam::instance* m_pp;
             EXTERNAL_PAD(4);
         };
 
