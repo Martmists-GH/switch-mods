@@ -36,6 +36,10 @@ static void handleWs(WebsocketClient* ws) {
     }
 }
 
+static void handleWsClose(WebsocketClient* ws) {
+    ws->close();
+}
+
 HkTrampoline<void> MainInitHook = hk::hook::trampoline([]() -> void {
     Logger::addListener(hk::svc::OutputDebugString);
 
@@ -79,7 +83,7 @@ HkTrampoline<void> MainInitHook = hk::hook::trampoline([]() -> void {
         });
 
         // static to keep a reference to it
-        static auto threadRef = hk::os::Thread(handleWs, &ws);
+        static auto threadRef = hk::os::Thread(handleWs, handleWsClose, &ws);
         threadRef.setName("Websocket Thread");
         threadRef.start();
 
