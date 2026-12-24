@@ -331,6 +331,18 @@ function(create_mod_variant module variant title_id game)
         "${CMAKE_CURRENT_BINARY_DIR}/sail_output_${variant}/symboldb.o"
     )
 
+    add_custom_command(
+        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${variant}_romfs.S
+        COMMAND mkdir -p "${CMAKE_BINARY_DIR}/${variant}_romfs"
+        COMMAND bash -c \"shopt -s dotglob && cp -r -t ${CMAKE_BINARY_DIR}/${variant}_romfs ${CMAKE_SOURCE_DIR}/src/common/romfs/* \"
+        COMMAND bash -c \"shopt -s dotglob && cp -r -t ${CMAKE_BINARY_DIR}/${variant}_romfs ${CMAKE_CURRENT_SOURCE_DIR}/common/romfs/* \"
+        COMMAND bash -c \"shopt -s dotglob && cp -r -t ${CMAKE_BINARY_DIR}/${variant}_romfs ${CMAKE_CURRENT_SOURCE_DIR}/${PARENT_FOLDER}/romfs/* \"
+        COMMAND ${python} "${CMAKE_SOURCE_DIR}/tools/pack_mphf.py" ${CMAKE_BINARY_DIR}/${variant}_romfs ${CMAKE_BINARY_DIR}/${variant}/g_romfsCopy "data:/"
+        COMMAND ${bin2s} ${CMAKE_BINARY_DIR}/${variant}/g_romfsCopy > ${CMAKE_CURRENT_BINARY_DIR}/${variant}_romfs.S
+    )
+
+    target_sources(${variant} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/${variant}_romfs.S)
+
     target_link_libraries(
         ${variant} PUBLIC
 
@@ -355,6 +367,20 @@ function(create_mod_variant module variant title_id game)
         -Wl,--export-dynamic-symbol=_ZN2nn2ro6detail15g_pAutoLoadListE
         -Wl,--unresolved-symbols=report-all
     )
+
+    foreach(sym
+            _ZN2nn2fs12GetEntryTypeEPNS0_18DirectoryEntryTypeEPKc
+            _ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci
+            _ZN2nn2fs11GetFileSizeEPlNS0_10FileHandleE
+            _ZN2nn2fs8ReadFileENS0_10FileHandleElPvm
+            _ZN2nn2fs9CloseFileENS0_10FileHandleE
+            _ZN2nn2fs13OpenDirectoryEPNS0_15DirectoryHandleEPKci
+            _ZN2nn2fs22GetDirectoryEntryCountEPlNS0_15DirectoryHandleE
+            _ZN2nn2fs13ReadDirectoryEPlPNS0_14DirectoryEntryENS0_15DirectoryHandleEl
+            _ZN2nn2fs14CloseDirectoryENS0_15DirectoryHandleE)
+        target_link_options(${variant} PRIVATE LINKER:--wrap=${sym})
+    endforeach()
+
     if ("${CMAKE_BUILD_TYPE}" STREQUAL "Debug" OR "${CMAKE_BUILD_TYPE}" STREQUAL "RelWithDebInfo")
         if (NOT PARENT_NO_SYMBOLS)
             target_link_options(${variant} PRIVATE
