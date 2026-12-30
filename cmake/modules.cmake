@@ -363,9 +363,10 @@ function(create_mod_variant module variant title_id game)
         -Wl,-init=__module_entry__
         -Wl,--build-id=sha1
         -Wl,--pie
-#        -Wl,--wrap=__stdio_write
         -Wl,--export-dynamic-symbol=_ZN2nn2ro6detail15g_pAutoLoadListE
         -Wl,--unresolved-symbols=report-all
+
+        -Wl,--wrap=__assert_fail
     )
 
     foreach(sym

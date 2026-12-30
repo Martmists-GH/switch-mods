@@ -14,9 +14,9 @@
 #include "lua_utils.h"
 #include "game_constants.h"
 
-static lua_State* gLuaState = nullptr;
+static lua_State* gGuiLuaState = nullptr;
 lua_State* get_lua_state() {
-    return gLuaState;
+    return gGuiLuaState;
 }
 
 void lua_mod_code(lua_State *L);
@@ -119,7 +119,7 @@ HkTrampoline<void, hxlua::State*, char*, uint64_t, gfl::StringHolder*> AfterMain
     AfterMainHook.orig(state, buffer, bufferSize, fileName);
 
     auto L = state->L;
-    gLuaState = L;
+    gGuiLuaState = L;
 
     Logger::log("AfterMainHook executing file: %s", fileName->m_content.m_string);
 

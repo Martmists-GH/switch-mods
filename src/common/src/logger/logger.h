@@ -19,9 +19,13 @@ class Logger {
 public:
     static void log(const std::string &fmt, ...);
     static void debug(const std::string &fmt, ...);
+    [[gnu::format(printf, 1, 2)]]
     static void log(const char *fmt, ...);
+    [[gnu::format(printf, 1, 2)]]
     static void debug(const char *fmt, ...);
+    [[gnu::format(printf, 1, 0)]]
     static void log(const char *fmt, va_list args);
+    [[gnu::format(printf, 1, 0)]]
     static void debug(const char *fmt, va_list args);
 
     static void addListener(const LogCallback &callback);

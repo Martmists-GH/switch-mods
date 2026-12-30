@@ -242,29 +242,61 @@ void setup_ui() {
     renderer.registerRenderer("PerformanceMemory", [](newui::Renderer& renderer, newui::CachedRenderNode& node, nlohmann::json& context) {
         constexpr size_t HEAPMETA_MAX = 550;
         static std::array<HeapMeta, HEAPMETA_MAX> heapInfo = {};
+        static std::vector<gfl::SizedHeap::instance*> items;
 
-        auto cols = node.get<int>("columns", 2);
+        const int cols = std::max(1, node.get<int>("columns", 2));
 
-        ImGui::BeginColumns(nullptr, cols, ImGuiOldColumnFlags_NoBorder);
-        uint32_t j = 0;
-        if (ImguiHeapData(gfl::SizedHeap::s_globalHeap, heapInfo[j++])) ImGui::NextColumn();
-        for (uint32_t i = 0; i < gfl::HeapManager::s_managerCount; i++) {
-            auto manager = (&gfl::HeapManager::s_managerList)[i];
-            for (int k = 0; k < manager->GetCount(); k++) {
-                auto heap = manager->GetHeap(k);
-                if (j + 1 >= HEAPMETA_MAX) {
-                    j++;
-                } else {
-                    if (ImguiHeapData(heap, heapInfo[j++])) ImGui::NextColumn();
+        items.clear();
+        items.reserve(HEAPMETA_MAX);
+        if (gfl::SizedHeap::s_globalHeap != nullptr) {
+            items.push_back(gfl::SizedHeap::s_globalHeap);
+        }
+
+        for (int i = 0; i < gfl::HeapManager::s_managerCount; ++i) {
+            auto mgr = (&gfl::HeapManager::s_managerList)[i];
+            for (int k = 0; k < mgr->GetCount(); ++k) {
+                auto* heap = mgr->GetHeap(k);
+                if (heap != nullptr && items.size() < HEAPMETA_MAX) {
+                    items.push_back(heap);
                 }
             }
         }
-        ImGui::EndColumns();
+
+        const int itemCount = static_cast<int>(items.size());
+        const int rowCount = (itemCount + cols - 1) / cols;
+        int j = 0;
+
+        if (ImGui::BeginTable("##perf_memory_heaps", cols)) {
+            ImGuiListClipper clipper;
+            clipper.Begin(rowCount);
+
+            while (clipper.Step()) {
+                for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
+                    ImGui::TableNextRow();
+                    for (int col = 0; col < cols; ++col) {
+                        const int i = row * cols + col;
+                        if (i >= itemCount) {
+                            continue;
+                        }
+                        ImGui::TableSetColumnIndex(col);
+                        ImGui::PushID(i);
+
+                        ImguiHeapData(items[i], heapInfo[i]);
+                        ++j;
+
+                        ImGui::PopID();
+                    }
+                }
+            }
+
+            ImGui::EndTable();
+        }
 
         ImGui::Separator();
         auto stats = GetGlobalHeapState();
         ImGui::Text("GlobalHeap Wrapper: Allocated %d/%d objects", stats.first, stats.second);
-        ImGui::Text("HeapMeta: Using %d/%d heaps", j, HEAPMETA_MAX);
+        ImGui::Text("HeapMeta: Using %d/%d heaps", items.size(), HEAPMETA_MAX);
+        ImGui::Text("Rendered: %d heaps", j);
     });
 
     renderer.registerRenderer("QuestSelector", [](newui::Renderer& renderer, newui::CachedRenderNode& node, nlohmann::json& context) {

@@ -18,3 +18,6 @@ GetMessage = _G["GetMessage"]
 
 ---@type fun(string):int
 FNV64 = _G["FNV64"]
+
+---@type fun(string):any
+on_game_context = _G["on_game_context"]

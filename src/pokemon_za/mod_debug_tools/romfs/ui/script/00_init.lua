@@ -1,2 +1,4 @@
-API = {}
-_G["API"] = API
+if API == nil then
+    API = {}
+    _G["API"] = API
+end

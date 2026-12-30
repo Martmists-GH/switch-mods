@@ -23,7 +23,7 @@ static int lua_panic(lua_State* L) {
     abort();
 }
 
-static lua_State* gState = nullptr;
+lua_State* gGuiLuaState = nullptr;
 
 // Helpers
 extern "C" void ImGuiPlotLineHelper(const char* label, const float* values, int values_count, float scale_min, float scale_max) {
@@ -33,25 +33,25 @@ extern "C" void ImGuiPlotLineHelper(const char* label, const float* values, int 
 
 namespace newui {
     lua_State* obtainLuaState() {
-        if (gState == nullptr) {
-            gState = luaL_newstate();
+        if (gGuiLuaState == nullptr) {
+            gGuiLuaState = luaL_newstate();
 
-            luaL_requiref(gState, "_G", luaopen_base, 1);
-            lua_settop(gState, -2);
-            luaL_requiref(gState, "table", luaopen_table, 1);
-            lua_settop(gState, -2);
-            luaL_requiref(gState, "string", luaopen_string, 1);
-            lua_settop(gState, -2);
-            luaL_requiref(gState, "math", luaopen_math, 1);
-            lua_settop(gState, -2);
-            luaL_requiref(gState, "debug", luaopen_debug, 1);
-            lua_settop(gState, -2);
+            luaL_requiref(gGuiLuaState, "_G", luaopen_base, 1);
+            lua_settop(gGuiLuaState, -2);
+            luaL_requiref(gGuiLuaState, "table", luaopen_table, 1);
+            lua_settop(gGuiLuaState, -2);
+            luaL_requiref(gGuiLuaState, "string", luaopen_string, 1);
+            lua_settop(gGuiLuaState, -2);
+            luaL_requiref(gGuiLuaState, "math", luaopen_math, 1);
+            lua_settop(gGuiLuaState, -2);
+            luaL_requiref(gGuiLuaState, "debug", luaopen_debug, 1);
+            lua_settop(gGuiLuaState, -2);
 
-            lua_atpanic(gState, lua_panic);
-            initializeLuaState(gState);
+            lua_atpanic(gGuiLuaState, lua_panic);
+            initializeLuaState(gGuiLuaState);
         }
 
-        return gState;
+        return gGuiLuaState;
     }
 
     __attribute__((weak))

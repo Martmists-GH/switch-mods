@@ -14,10 +14,21 @@ extern "C" {
     void __libc_free(void* ptr) {
         hk_free(ptr);
     }
-}
 
-namespace std {
-    void __libcpp_verbose_abort(const char* __format, ...) {
+    void __wrap___assert_fail(const char *assertion, const char *file, unsigned int line, const char *function) {
+        ::hk::diag::abortImpl(
+            ::hk::svc::BreakReason_User,
+            ::hk::diag::ResultAbort(),
+            file,
+            line,
+            0,
+            "Assertion '%s' failed in function %s",
+            assertion,
+            function
+        );
+    }
+
+    void _ZNSt3__122__libcpp_verbose_abortEPKcz(const char* __format, ...) {
         va_list args;
         va_start(args, __format);
         ::hk::diag::abortImpl(
