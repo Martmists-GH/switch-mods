@@ -32,11 +32,12 @@ static std::pair<std::optional<std::string>, ptrdiff_t> functionAt(uintptr_t ptr
         auto mod = hk::ro::getModuleByIndex(i);
         if (mod->range().start() <= ptr && ptr < mod->range().end()) {
             module = mod;
+            break;
         }
     }
 
     if (module == nullptr) {
-        return std::make_pair(std::nullopt, -1);
+        return {std::nullopt, -1};
     }
 
     auto start = module->range().start();
@@ -45,19 +46,31 @@ static std::pair<std::optional<std::string>, ptrdiff_t> functionAt(uintptr_t ptr
     const Elf64_Sym* bestFit = nullptr;
     for (int j = 0; j < nnModule->m_Symbols; ++j) {
         auto& sym = nnModule->m_pDynSym[j];
-        if (sym.st_value + start < ptr && ptr < sym.st_value + start + sym.st_size) {
-            bestFit = &sym;
+        auto symStart = sym.st_value + start;
+        auto symEnd = symStart + sym.st_size;
+
+        if (symStart <= ptr && ptr < symEnd) {
+            if (bestFit == nullptr || sym.st_size < bestFit->st_size ||
+                (sym.st_size == bestFit->st_size && sym.st_value > bestFit->st_value)) {
+                bestFit = &sym;
+                if (ptr == symStart && sym.st_size == 0) {
+                    break;
+                }
+            }
         }
     }
 
     if (bestFit != nullptr) {
-        auto offsetInSym = ptr - (bestFit->st_value + start);
+        auto offsetInSym = static_cast<ptrdiff_t>(ptr - (bestFit->st_value + start));
         auto symPtr = nnModule->m_pStrTab + bestFit->st_name;
-        auto symNameDemangled = demangle(symPtr);
-        return std::make_pair(symNameDemangled, offsetInSym);
+#ifdef NO_MALLOC_EXCEPTIONS
+        return {std::string(symPtr), offsetInSym};
+#else
+        return {demangle(symPtr), offsetInSym};
+#endif
     }
 
-    return std::make_pair(std::nullopt, -1);
+    return {std::nullopt, -1};
 }
 
 static bool isAscii(const char* ptr) {
@@ -92,7 +105,7 @@ static std::string disasm(uint32_t* insnPtr) {
     // BL
     if ((insn & 0xFC000000) == 0x94000000) {
         int32_t imm = sign_extend(insn & 0x03FFFFFF, 26) << 2;
-        auto [targetFuncName, targetOffset] = functionAt((uintptr_t)insnPtr);
+        auto [targetFuncName, targetOffset] = functionAt((uintptr_t)insnPtr + imm);
 
         if (targetFuncName.has_value()) {
             if (targetOffset == 0) {
@@ -104,7 +117,7 @@ static std::string disasm(uint32_t* insnPtr) {
         return std::format("bl {:+#x}", ((uintptr_t)insnPtr) + imm);
     }
 
-    // BR
+    // BLR
     if ((insn & 0xFFFFFC1F) == 0xD63F0000) {
         return std::format("blr {}", xreg[(insn >> 5) & 0x1F]);
     }
@@ -231,7 +244,7 @@ static struct { uint32_t code; const char* msg; } errorMessages[] = {
     { 0x0301, "Invalid system call" },
 };
 
-static void reportException(nn::os::UserExceptionInfo const* info, const char* funcLog, const char* fileLog, int code, const char* reasonLog, int resCode) {
+void reportException(nn::os::UserExceptionInfo const* info, const char* funcLog, const char* fileLog, int code, const char* reasonLog, int resCode) {
     onExceptionHandler();
 
     Logger::log("HANDLING EXCEPTION");
@@ -245,6 +258,7 @@ static void reportException(nn::os::UserExceptionInfo const* info, const char* f
     if (resCode == -1) {
         REPORT_APPEND("Unexpected abort occurred in Thread %lu (%s)!\n", nn::os::GetThreadId(thread), nn::os::GetThreadNamePointer(thread));
     } else {
+        auto res = std::bit_cast<nn::Result>(resCode);
         REPORT_APPEND("Abort occurred at %s in file %s\n"
             "Result: %x [%04x-%04x]\n"
             "Thread: %lu (%s)\n"
@@ -252,8 +266,8 @@ static void reportException(nn::os::UserExceptionInfo const* info, const char* f
             funcLog,
             fileLog,
             resCode,
-            reinterpret_cast<nn::Result&>(resCode).GetModule() | 0x2000,
-            reinterpret_cast<nn::Result&>(resCode).GetDescription(),
+            res.GetModule() | 0x2000,
+            res.GetDescription(),
             nn::os::GetThreadId(thread),
             thread->_namePointer,
             code,
@@ -302,7 +316,6 @@ static void reportException(nn::os::UserExceptionInfo const* info, const char* f
                     auto [name, offset] = functionAt(ptr);
                     auto start = module->range().start();
                     if (name.has_value()) {
-                        auto start = ptr - offset;
                         REPORT_APPEND(" 0x%016lx (%s:0x%lx) => %s+0x%lx\n", ptr, module->getModuleName(), ptr - start, name.value().c_str(), offset);
                     } else {
                         REPORT_APPEND(" 0x%016lx (%s:0x%lx)\n", ptr, module->getModuleName(), ptr - start)
@@ -317,7 +330,7 @@ static void reportException(nn::os::UserExceptionInfo const* info, const char* f
         do {
             auto ptr = fp->ret_addr - 4;
             if (ptr == static_cast<ulong>(-4)) break;
-            hk::ro::RoModule* module;
+            hk::ro::RoModule* module = nullptr;
             for (int i = 0; i < hk::ro::getNumModules(); ++i) {
                 auto mod = hk::ro::getModuleByIndex(i);
                 if (mod->range().start() <= ptr && ptr < mod->range().end()) {
@@ -395,7 +408,6 @@ static void reportException(nn::os::UserExceptionInfo const* info, const char* f
             if (mod->range().start() <= info->PC.x && info->PC.x < mod->range().end()) {
                 // Check ptr for:
                 // - Functions
-                // - Strings
                 auto [name, offset] = functionAt(info->PC.x);
                 if (name.has_value()) {
                     if (offset == 0) {
@@ -477,7 +489,7 @@ HkTrampoline<void, char const*, char const*, char const*, int, nn::Result const*
 #endif
 });
 
-alignas(0x1000) static char exceptionStack[0x8000];
+alignas(0x1000) static char exceptionStack[0x10000];
 static nn::os::UserExceptionInfo exceptionStorage;
 void handleUserException(nn::os::UserExceptionInfo* info) {
     reportException(info, nullptr, nullptr, 0, nullptr, -1);
