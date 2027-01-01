@@ -108,5 +108,7 @@ function _hx_tostring(obj, depth)
   end
 end
 
-API = {}
-_G["API"] = API
+if API == nil then
+    API = {}
+    _G["API"] = API
+end

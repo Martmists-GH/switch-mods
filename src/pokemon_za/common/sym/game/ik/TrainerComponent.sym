@@ -11,3 +11,6 @@ _ZN2ik16TrainerComponent13SetMegaEnergyEf = 0x00200444
 
 @game:201,202
 _ZN2ik16TrainerComponent13SetMegaEnergyEf = 0x00200454
+
+@game:202_oz
+_ZN2ik16TrainerComponent13SetMegaEnergyEf = 0x00289d10

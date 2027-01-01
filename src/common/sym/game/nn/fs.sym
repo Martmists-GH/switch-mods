@@ -1,4 +1,7 @@
 @sdk
+// nn::fs::Unmount(char const*)
+_ZN2nn2fs7UnmountEPKc
+
 // nn::fs::MountSdCardForDebug(char const*)
 _ZN2nn2fs19MountSdCardForDebugEPKc
 

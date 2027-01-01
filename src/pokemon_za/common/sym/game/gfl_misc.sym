@@ -27,3 +27,8 @@ _ZN3gfl9SizedHeap12s_globalHeapE = 0x03f93768
 _ZN3gfl11HeapManager13s_managerListE = 0x03f98778
 _ZN3gfl11HeapManager14s_managerCountE = 0x03f98f78
 _ZN3gfl9SizedHeap12s_globalHeapE = 0x03f98768
+
+@game:202_oz
+_ZN3gfl11HeapManager13s_managerListE = 0x05d10cb8
+_ZN3gfl11HeapManager14s_managerCountE = 0x05d114b8
+_ZN3gfl9SizedHeap12s_globalHeapE = 0x05d10ca8

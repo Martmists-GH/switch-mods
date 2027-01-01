@@ -48,3 +48,11 @@ _ZN3pml8pokepara8Accessor6GetSexEv = 0x00e4cd70
 _ZN3pml8pokepara8Accessor6SetSexEh = 0x00e56250
 _ZN3pml8pokepara8Accessor8GetLevelEv = 0x00e49760
 _ZN3pml8pokepara8Accessor8SetLevelEi = 0x00e518f0
+
+@game:202_oz
+_ZN3pml8pokepara8Accessor13StartFastModeEv = 0x0034b320
+_ZN3pml8pokepara8Accessor11EndFastModeEv = 0x0034b120
+_ZN3pml8pokepara8Accessor6GetSexEv = 0x00dbf9dc
+_ZN3pml8pokepara8Accessor6SetSexEh = 0x008cd474
+_ZN3pml8pokepara8Accessor8GetLevelEv = 0x00114ca0
+_ZN3pml8pokepara8Accessor8SetLevelEi = 0x0034c9ec

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Root xmlns="https://schema.yourdomain.com/ui"
+      xmlns:custom="https://schema.yourdomain.com/pokemon_za/debug_tools"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="https://schema.yourdomain.com/ui newui.xsd">
+  <Window label="Quest Inspector" open="win_quest" position="500, 50" size="800, 600">
+    <Combo label="Quest Type" key="quest.type" default="main">
+      {% for item in ["Main", "Side", "Lab"] %}
+        <Selectable label="{{ item }}" key="quest.type" value="{{ lower(item) }}" onclick="API:clearQuestID()" />
+      {% endfor %}
+    </Combo>
+    {# Too much of a nightmare to do in lua #}
+    <custom:QuestSelector type='{{ default(quest.type, "main") }}' />
+
+    <Columns columns="4">
+      <Text content="ID" />
+      <Text content='{{ default(quest.id, "null") }}' />
+      <Text content="Label" />
+      <Text content='{{ default(quest.label, "null") }}' />
+
+      <Text content="Client" />
+      <Text contentscript='{{ default(quest.client, "null") }} or "null"' />
+      <Text content="Quest number" />
+      <Text content='{{ default(quest.num, "null") }}' />
+
+      <Text content="Subquest number" />
+      <Text content='{{ default(quest.subnum, "null") }}' />
+      <Text content="Priority" />
+      <Text content='{{ default(quest.priority, "null") }}' />
+
+      <Text content="Work ID" />
+      <Text content='{{ default(quest.work, "null") }}' />
+      <Text content="Work Value" />
+      <Text contentscript='API:QuestGetWorkValue({{ default(quest.work, "null") }})' />
+    </Columns>
+    <Columns columns="3">
+      <Button label="Complete" onclick='API:QuestComplete({{ default(quest.type, "") }}, {{ default(quest.id, "") }}, {{ default(quest.work, "") }})' />
+      <Button label="Reset progress" onclick='API:QuestReset({{ default(quest.type, "") }}, {{ default(quest.id, "") }}, {{ default(quest.work, "") }})' />
+    </Columns>
+    <SeparatorText content="Progress" />
+
+    {# TODO: port to xml+lua (maybe?) #}
+    <custom:QuestProgress type='{{ default(quest.type, "main") }}' id='{{ default(quest.id, "") }}' />
+  </Window>
+</Root>

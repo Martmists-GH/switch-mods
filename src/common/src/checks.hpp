@@ -30,7 +30,8 @@ inline bool is_game_version(u64 game_id, const char* version) {
 }
 
 enum NXHost {
-    HARDWARE,
+    HARDWARE_NX,
+    HARDWARE_OZ,
     RYUJINX,
     YUZU
 };
@@ -40,20 +41,25 @@ static NXHost get_host() {
 
     if ((offset & 0xffff0000) == 0x08500000) {
         return NXHost::RYUJINX;
-    } else if (((offset == 0xffff0000) == 0x80000000) || ((offset == 0xffff0000) == 0x80080000)) {
+    } else if (((offset & 0xffff0000) == 0x80000000) || ((offset & 0xffff0000) == 0x80080000)) {
         return NXHost::YUZU;
     } else {
         auto curProcess = hk::svc::getProcessHandleMesosphere();
-        auto err = hk::svc::BreakDebugProcess(curProcess);
-        if (!err.succeeded() && err.getValue() == ams::svc::ResultNotImplemented::InnerValue) {
-            return NXHost::YUZU;
+        if (!curProcess.hasValue()) {
+            // TODO: Detect Ounce emulators
+            return NXHost::HARDWARE_OZ;
         } else {
-            return NXHost::HARDWARE;
+            auto err = hk::svc::BreakDebugProcess(curProcess);
+            if (!err.succeeded() && err.getValue() == ams::svc::ResultNotImplemented::InnerValue) {
+                return NXHost::YUZU;
+            } else {
+                return NXHost::HARDWARE_NX;
+            }
         }
     }
 }
 
 static bool is_emulator() {
     static NXHost host = get_host();
-    return host != NXHost::HARDWARE;
+    return host != NXHost::HARDWARE_NX && host != NXHost::HARDWARE_OZ;
 }

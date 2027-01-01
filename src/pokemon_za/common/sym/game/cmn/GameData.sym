@@ -14,3 +14,6 @@ _ZN3cmn8GameData14GetPlayerPartyEv = 0x0096e300
 
 @game:201,202
 _ZN3cmn8GameData14GetPlayerPartyEv = 0x0096e390
+
+@game:202_oz
+_ZN3cmn8GameData14GetPlayerPartyEv = 0x00cfea90

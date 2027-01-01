@@ -27,3 +27,8 @@ _ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj = 0x029505c8
 _ZN2ik5event24IkkakuEventScriptCommand17AddAndShowMonyeUIEj = 0x0294fc7c
 _ZN2ik5event24IkkakuEventScriptCommand15GetCurrentMoneyEv = 0x0294fd30
 _ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj = 0x02950408
+
+@game:202_oz
+_ZN2ik5event24IkkakuEventScriptCommand17AddAndShowMonyeUIEj = 0x01f53530
+_ZN2ik5event24IkkakuEventScriptCommand15GetCurrentMoneyEv = 0x00aa62bc
+_ZN2ik5event24IkkakuEventScriptCommand7AddItemEjj = 0x01f53d78

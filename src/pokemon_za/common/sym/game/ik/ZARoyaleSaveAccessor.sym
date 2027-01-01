@@ -19,3 +19,7 @@ _ZN2ik20ZARoyaleSaveAccessor11SetMedalNumEj = 0x00b3c17c
 @game:201,202
 _ZN2ik20ZARoyaleSaveAccessor11GetMedalNumEv = 0x0023c1dc
 _ZN2ik20ZARoyaleSaveAccessor11SetMedalNumEj = 0x00b3b4ac
+
+@game:202_oz
+_ZN2ik20ZARoyaleSaveAccessor11GetMedalNumEv = 0x00d3bf08
+_ZN2ik20ZARoyaleSaveAccessor11SetMedalNumEj = 0x00f85f1c

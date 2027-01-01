@@ -13,11 +13,29 @@ void Logger::log(const std::string &fmt, ...) {
     va_end(args);
 }
 
+void Logger::debug(const std::string &fmt, ...) {
+#ifdef HK_DEBUG
+    va_list args;
+    va_start(args, fmt);
+    log(fmt.c_str(), args);
+    va_end(args);
+#endif
+}
+
 void Logger::log(const char *fmt, ...) {
     va_list args;
     va_start(args, fmt);
     log(fmt, args);
     va_end(args);
+}
+
+void Logger::debug(const char *fmt, ...) {
+#ifdef HK_DEBUG
+    va_list args;
+    va_start(args, fmt);
+    log(fmt, args);
+    va_end(args);
+#endif
 }
 
 void Logger::log(const char *fmt, va_list args) {
@@ -33,7 +51,12 @@ void Logger::log(const char *fmt, va_list args) {
             listener(buffer, size);
         }
     }
-    // free(buffer);
+}
+
+void Logger::debug(const char *fmt, va_list args) {
+#ifdef HK_DEBUG
+    log(fmt, args);
+#endif
 }
 
 void Logger::addListener(const LogCallback &callback) {

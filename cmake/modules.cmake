@@ -14,18 +14,23 @@ function(create_mod name folder)
     list(APPEND ALL_INCLUDE
             "${HAKKUN_LIB_DIR}/core/include"
             "${HAKKUN_LIB_DIR}/include"
+            "${HAKKUN_ADDON_DIR}/Chicken/include"
+            "${HAKKUN_ADDON_DIR}/StealSM/include"
+            "${HAKKUN_LIB_DIR}/include"
             "${CMAKE_CURRENT_SOURCE_DIR}/common/include"
             "${CMAKE_CURRENT_SOURCE_DIR}/${folder}/include"
-            "${PROJECT_SOURCE_DIR}/src/common/include")
+            "${PROJECT_SOURCE_DIR}/src/common/include"
+    )
     list(APPEND ALL_SOURCE
         "${HAKKUN_LIB_DIR}/core/src/hk/diag/ResultName.cpp"
         "${HAKKUN_LIB_DIR}/core/src/hk/diag/diag.cpp"
+        "${HAKKUN_LIB_DIR}/core/src/hk/Result.cpp"
 
         "${HAKKUN_LIB_DIR}/src/hk/hook/MapUtil.cpp"
         "${HAKKUN_LIB_DIR}/src/hk/hook/Trampoline.cpp"
 
         "${HAKKUN_LIB_DIR}/src/hk/init/mod0.S"
-        "${HAKKUN_LIB_DIR}/src/hk/init/moduleEntry.S"
+        "${HAKKUN_LIB_DIR}/src/hk/init/crt0.S"
 
         "${HAKKUN_LIB_DIR}/src/hk/os/Libcxx.cpp"
         "${HAKKUN_LIB_DIR}/src/hk/os/Thread.cpp"
@@ -33,7 +38,8 @@ function(create_mod name folder)
         "${HAKKUN_LIB_DIR}/src/hk/ro/RoUtil.cpp"
         "${HAKKUN_LIB_DIR}/src/hk/ro/RoModule.cpp"
 
-        "${HAKKUN_LIB_DIR}/src/hk/sail/detail.cpp"
+        "${HAKKUN_LIB_DIR}/src/hk/sail/ModuleLoader.cpp"
+        "${HAKKUN_LIB_DIR}/src/hk/sail/Symbol.cpp"
         "${HAKKUN_LIB_DIR}/src/hk/sail/init.cpp"
 
         "${HAKKUN_LIB_DIR}/src/hk/services/am.cpp"
@@ -57,12 +63,22 @@ function(create_mod name folder)
 
         "${HAKKUN_LIB_DIR}/src/hk/diag/ipclogger.cpp"
         "${HAKKUN_LIB_DIR}/src/hk/init/module.cpp"
+
+        "${HAKKUN_LIB_DIR}/src/hk/diag/ipclogger.cpp"
+        "${HAKKUN_LIB_DIR}/src/hk/init/module.cpp"
+
+        "${HAKKUN_ADDON_DIR}/Chicken/src/hk/hook/detail/WriteRoUtil.cpp"
+        "${HAKKUN_ADDON_DIR}/Chicken/src/hk/services/chicken/ro.cpp"
+        "${HAKKUN_ADDON_DIR}/StealSM/src/hk/sm/detail/steal.cpp"
     )
+    list(APPEND ALL_DEFINES INJA_NOEXCEPTION JSON_NO_IO PUGIXML_NO_EXCEPTIONS HK_ADDON_Chicken HK_ADDON_StealSM)
+    list(APPEND MODULE_ARGS_SOURCE_SHALLOW "${CMAKE_SOURCE_DIR}/lib/lua")
 
     # Hakkun addons
     if (${MODULE_ARGS_WITH_IMGUI})
         list(APPEND ALL_INCLUDE
-            ${PROJECT_SOURCE_DIR}/lib/imgui
+            "${PROJECT_SOURCE_DIR}/lib/inja/single_include"
+            "${PROJECT_SOURCE_DIR}/lib/imgui"
         )
         list(APPEND ALL_SOURCE
             "${PROJECT_SOURCE_DIR}/lib/imgui/imgui.cpp"
@@ -71,13 +87,13 @@ function(create_mod name folder)
             "${PROJECT_SOURCE_DIR}/lib/imgui/imgui_widgets.cpp"
             "${PROJECT_SOURCE_DIR}/lib/imgui/imgui_demo.cpp"
             "${PROJECT_SOURCE_DIR}/lib/imgui/imgui.cpp"
-
-            "${HAKKUN_ADDON_DIR}/Nvn/src/hk/nvn/nvn_CppFuncPtrImpl.cpp"
+            "${PROJECT_SOURCE_DIR}/lib/nnsdk/submodule/src/NintendoSDK/nvn/nvn_Impl.cpp"
         )
-        list(APPEND ALL_DEFINES IMGUI_ENABLED IMGUI_DISABLE_DEFAULT_ALLOCATORS IMGUI_USER_CONFIG="${CMAKE_SOURCE_DIR}/src/common/src/imgui_backend/nvn_imgui_config.h")
+        list(APPEND ALL_INCLUDE )
+        list(APPEND ALL_DEFINES NVN_API_CPP IMGUI_ENABLED IMGUI_DISABLE_DEFAULT_ALLOCATORS IMGUI_USER_CONFIG="${CMAKE_SOURCE_DIR}/src/common/src/imgui_backend/nvn_imgui_config.h")
     endif ()
 
-    if (${MODULE_ARGS_WITH_NVN})
+    if (MODULE_ARGS_WITH_NVN)
         list(APPEND ALL_INCLUDE
             "${HAKKUN_ADDON_DIR}/Nvn/include"
             "${HAKKUN_ADDON_DIR}/Nvn/include/hk"
@@ -279,6 +295,11 @@ function(create_mod_variant module variant title_id game)
         MODULE_NAME_SPACES=${module_spaces}
         MODULE_NAME_LEN=${MODULE_NAME_LEN}
         HK_TITLE_ID=0x${title_id}
+        HK_HOMEBREW_NONE=0
+        HK_HOMEBREW_HBLOADER=1
+        HK_HOMEBREW_TYPE=HK_HOMEBREW_NONE
+        HK_HOOK_TRAMPOLINE_LEVEL=2
+        HK_RESULT_ADVANCED=1
         LOGGER_IP="${LOGGER_IP}"
         LOGGER_PORT=${LOGGER_PORT}
         ${PARENT_DEFINES}
@@ -310,11 +331,24 @@ function(create_mod_variant module variant title_id game)
         "${CMAKE_CURRENT_BINARY_DIR}/sail_output_${variant}/symboldb.o"
     )
 
+    add_custom_command(
+        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${variant}_romfs.S
+        COMMAND mkdir -p "${CMAKE_BINARY_DIR}/${variant}_romfs"
+        COMMAND bash -c \"shopt -s dotglob && cp -r -t ${CMAKE_BINARY_DIR}/${variant}_romfs ${CMAKE_SOURCE_DIR}/src/common/romfs/* \"
+        COMMAND bash -c \"shopt -s dotglob && cp -r -t ${CMAKE_BINARY_DIR}/${variant}_romfs ${CMAKE_CURRENT_SOURCE_DIR}/common/romfs/* \"
+        COMMAND bash -c \"shopt -s dotglob && cp -r -t ${CMAKE_BINARY_DIR}/${variant}_romfs ${CMAKE_CURRENT_SOURCE_DIR}/${PARENT_FOLDER}/romfs/* \"
+        COMMAND ${python} "${CMAKE_SOURCE_DIR}/tools/pack_mphf.py" ${CMAKE_BINARY_DIR}/${variant}_romfs ${CMAKE_BINARY_DIR}/${variant}/g_romfsCopy "data:/"
+        COMMAND ${bin2s} ${CMAKE_BINARY_DIR}/${variant}/g_romfsCopy > ${CMAKE_CURRENT_BINARY_DIR}/${variant}_romfs.S
+    )
+
+    target_sources(${variant} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/${variant}_romfs.S)
+
     target_link_libraries(
         ${variant} PUBLIC
 
         nnsdk
         nlohmann_json
+        pugixml-static
         MbedTLS::mbedtls
 
         -nodefaultlibs
@@ -322,17 +356,32 @@ function(create_mod_variant module variant title_id game)
         -Wno-unused-command-line-argument
 
         -Wl,--no-demangle
-        -Wl,--gc-sections
+#        -Wl,--gc-sections
         "-T${PROJECT_SOURCE_DIR}/lib/hakkun/data/link.aarch64.ld"
         "-T${PROJECT_SOURCE_DIR}/lib/hakkun/data/misc.ld"
         -Wl,--Bdynamic
         -Wl,-init=__module_entry__
         -Wl,--build-id=sha1
         -Wl,--pie
-#        -Wl,--wrap=__stdio_write
         -Wl,--export-dynamic-symbol=_ZN2nn2ro6detail15g_pAutoLoadListE
         -Wl,--unresolved-symbols=report-all
+
+        -Wl,--wrap=__assert_fail
     )
+
+    foreach(sym
+            _ZN2nn2fs12GetEntryTypeEPNS0_18DirectoryEntryTypeEPKc
+            _ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci
+            _ZN2nn2fs11GetFileSizeEPlNS0_10FileHandleE
+            _ZN2nn2fs8ReadFileENS0_10FileHandleElPvm
+            _ZN2nn2fs9CloseFileENS0_10FileHandleE
+            _ZN2nn2fs13OpenDirectoryEPNS0_15DirectoryHandleEPKci
+            _ZN2nn2fs22GetDirectoryEntryCountEPlNS0_15DirectoryHandleE
+            _ZN2nn2fs13ReadDirectoryEPlPNS0_14DirectoryEntryENS0_15DirectoryHandleEl
+            _ZN2nn2fs14CloseDirectoryENS0_15DirectoryHandleE)
+        target_link_options(${variant} PRIVATE LINKER:--wrap=${sym})
+    endforeach()
+
     if ("${CMAKE_BUILD_TYPE}" STREQUAL "Debug" OR "${CMAKE_BUILD_TYPE}" STREQUAL "RelWithDebInfo")
         if (NOT PARENT_NO_SYMBOLS)
             target_link_options(${variant} PRIVATE
@@ -340,6 +389,9 @@ function(create_mod_variant module variant title_id game)
                 -Wl,--exclude-libs=ALL
             )
         endif ()
+        target_link_options(${variant} PRIVATE
+            -Wl,--build-id=md5
+        )
     endif ()
 
     create_nso(${variant} "subsdk9")
@@ -370,7 +422,8 @@ function(create_releases_main module)
         add_custom_target(${module}_zip_${target} DEPENDS ${module}_release_${target})
         add_custom_command(
             TARGET ${module}_zip_${target} POST_BUILD
-            COMMAND mkdir -p ${CMAKE_BINARY_DIR}/zips/
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/zips"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/LICENSE" "${CMAKE_BINARY_DIR}/${module}_releases/${target}/LICENSE"
             COMMAND zip -r "${CMAKE_BINARY_DIR}/zips/${module}_${target}.zip" *
             WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/${module}_releases/${target}/"
         )
@@ -399,8 +452,6 @@ function(create_releases_main module)
     create_release(modmanager TRUE "")
     create_release(ryujinx FALSE "$ENV{HOME}/.config/Ryujinx/sdcard")
     create_release(yuzu FALSE "$ENV{HOME}/.local/share/eden/sdmc")
-#    create_release(ryujinx FALSE "$ENV{HOME}/.config/Ryujinx/")
-#    create_release(yuzu FALSE "$ENV{HOME}/.local/share/eden/")
 endfunction()
 
 function(create_releases module game_name variant title_id)
@@ -432,8 +483,7 @@ function(create_releases module game_name variant title_id)
 
     create_release(atmosphere "atmosphere/contents/${title_id}/")
     create_release(modmanager "mods/${game_name}/${module}/contents/${title_id}/")
-#    create_release(ryujinx "atmosphere/contents/${title_id}/")
-#    create_release(yuzu "atmosphere/contents/${title_id}/")
+    create_release(ryujinx "atmosphere/contents/${title_id}/")
 endfunction()
 
 function(has_commissions)

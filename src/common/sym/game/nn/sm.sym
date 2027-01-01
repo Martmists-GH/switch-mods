@@ -1,0 +1,6 @@
+@sdk
+// nn::sm::Initialize()
+_ZN2nn2sm10InitializeEv
+
+// nn::sm::GetServiceHandle(nn::svc::Handle*, char const*, unsigned long)
+_ZN2nn2sm16GetServiceHandleEPNS_3svc6HandleEPKcm
